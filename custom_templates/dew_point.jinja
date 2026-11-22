@@ -1,0 +1,32 @@
+{# Shared Jinja macros for dew point and "temperature needed for a target RH".
+   Magnus formula, same constants as absolute_humidity.jinja (a=17.67, b=243.5).
+
+   Usage:
+     {% from 'dew_point.jinja' import dew_point, temp_for_rh %}
+     {{ dew_point(T, RH) }}             -> dew point in °C
+     {{ temp_for_rh(T, RH, RH_target) }} -> temperature (°C) the air must be heated
+                                           to for RH to drop to RH_target, with the
+                                           same amount of water in the air.
+   Both return none if an input is none or RH <= 0. Rounded to 1 decimal. #}
+
+{% macro dew_point(T, RH) %}
+{%- if T is none or RH is none or RH <= 0 -%}
+  {{ none }}
+{%- else -%}
+  {%- set a = 17.67 -%}
+  {%- set b = 243.5 -%}
+  {%- set g = (RH / 100) | log + (a * T) / (b + T) -%}
+  {{ (b * g / (a - g)) | round(1) }}
+{%- endif -%}
+{% endmacro %}
+
+{% macro temp_for_rh(T, RH, RH_target) %}
+{%- if T is none or RH is none or RH_target is none or RH <= 0 or RH_target <= 0 -%}
+  {{ none }}
+{%- else -%}
+  {%- set a = 17.67 -%}
+  {%- set b = 243.5 -%}
+  {%- set g = (RH / RH_target) | log + (a * T) / (b + T) -%}
+  {{ (b * g / (a - g)) | round(1) }}
+{%- endif -%}
+{% endmacro %}

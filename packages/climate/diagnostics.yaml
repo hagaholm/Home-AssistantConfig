@@ -61,8 +61,9 @@ template:
             {% if states('sensor.forrad_luftfuktighet') in ['unknown', 'unavailable', ''] %}{% set missing = missing + ['sensor.forrad_luftfuktighet (luftfuktighet)'] %}{% endif %}
             {% if temperature is not number or humidity is not number or risk is not number %}Data saknas: {{ missing | join(', ') if missing else 'mögelrisken kan inte beräknas från källvärdena' }}
             {% elif states('sensor.forrad_mogelrisk') | float(0) > 50 %}Mögelrisk över varningsgränsen 50 %
-            {% elif is_state('switch.forrad_elvarme', 'on') %}Elvärmen är aktiv enligt befintlig värmestyrning
+            {% elif is_state('switch.forrad_elvarme', 'on') %}Elvärmen är på: {{ states('input_text.forrad_klimat_status') }}
             {% else %}Mögelrisk under varningsgränsen och elvärmen är av{% endif %}
+          control_status: "{{ states('input_text.forrad_klimat_status') }}"
           temperature: "{{ states('sensor.forrad_temperature') }}"
           humidity: "{{ states('sensor.forrad_luftfuktighet') }}"
           mold_risk: "{{ states('sensor.forrad_mogelrisk') }}"
@@ -114,7 +115,7 @@ template:
             Fuktdriven värme: RH {{ humidity if humidity is number else 'saknas' }} %, kräver över 60 %: {{ 'uppfyllt' if humidity is number and humidity > 60 else 'ej uppfyllt' }}.
             Absolut fukt inne minus ute: {{ (absolute_inside - absolute_outside) | round(1) if absolute_inside is number and absolute_outside is number else 'saknas' }} g/m³, kräver över 1,0 g/m³: {{ 'uppfyllt' if absolute_inside is number and absolute_outside is number and (absolute_inside - absolute_outside) > 1 else 'ej uppfyllt' }}.
             Temperatur för fuktvärme, kräver över 0 °C: {{ 'uppfyllt' if temperature is number and temperature > 0 else 'ej uppfyllt' }}.
-            Dagens värmetid: {{ runtime }} av högst 12 tio-minutersperioder: {{ 'uppfyllt' if runtime < 12 else 'uppnådd' }}.
+            Dagens värmetid: {{ runtime }} av högst 24 tio-minutersperioder: {{ 'uppfyllt' if runtime < 24 else 'uppnådd' }}.
             Avstängning är tillåten när RH är under 55 %, fuktdifferensen är under 0,5 g/m³ eller maxtiden är uppnådd, och minsta gångtid är klar: {{ 'väntar på minsta gångtid' if min_runtime_active else 'kan utvärderas' }}.
           missing_inputs: >-
             {% set missing = [] %}
@@ -131,8 +132,13 @@ template:
           {% set humidity = states('sensor.garage_humidity') | float(none) %}
           {% set risk = states('sensor.garage_mogelrisk') | float(none) %}
           {% if temperature is not number or humidity is not number or risk is not number %}Data saknas
-          {% elif risk > 50 %}Varning{% else %}OK{% endif %}
+          {% elif risk > 50 %}Varning
+          {% elif is_state('switch.garage_avfuktare', 'on') %}Avfuktar
+          {% else %}OK{% endif %}
         attributes:
+          control_status: "{{ states('input_text.garage_klimat_status') }}"
+          dehumidifier_active: "{{ is_state('switch.garage_avfuktare', 'on') }}"
+          dew_point: "{{ states('sensor.garage_daggpunkt') }}"
           reason: >-
             {% set temperature = states('sensor.garage_temperature') | float(none) %}
             {% set humidity = states('sensor.garage_humidity') | float(none) %}

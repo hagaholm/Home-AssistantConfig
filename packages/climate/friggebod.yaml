@@ -35,38 +35,6 @@ input_text:
     icon: mdi:bell
 
 ############################################
-# KONFIGURERBARA VARIABLER
-############################################
-# Temperaturvärden (°C)
-homeassistant:
-  customize:
-    package.node_anchors:
-      # Temperaturvärden
-      temp_frostskydd: &temp_frostskydd 3
-      temp_min_for_fuktvarme: &temp_min_for_fuktvarme 0
-      
-      # Fuktvärden (%)
-      rh_aktivering: &rh_aktivering 60
-      rh_avaktivering: &rh_avaktivering 55
-      
-      # Absolut fukt (g/m³)
-      delta_abs_aktivering: &delta_abs_aktivering 1.0
-      delta_abs_avaktivering: &delta_abs_avaktivering 0.5
-      
-      # Mögelrisk
-      mogelrisk_troskel: &mogelrisk_troskel 75
-      mogelrisk_varning: &mogelrisk_varning 60
-      mogelrisk_varning_tid: &mogelrisk_varning_tid 6  # timmar
-      
-      # Värmestyrning
-      max_varmetid_per_dag: &max_varmetid_per_dag 12  # antal 10-min perioder (= 2h)
-      min_gangtid: &min_gangtid "00:30:00"  # minuter värmen ska köra minst
-      
-      # Övervakningsintervall
-      kontroll_intervall: &kontroll_intervall 5  # minuter
-      varmetid_ratt_intervall: &varmetid_ratt_intervall 10  # minuter
-
-############################################
 # FRIGGEBOD – SMART FUKT & VÄRMESTYRNING
 ############################################
 
@@ -242,7 +210,7 @@ template:
         state: >
           {% set effekt_kw = states('input_number.friggebod_element_effekt') | float(750) / 1000 %}
           {% set pris = states('input_number.friggebod_elpris') | float(1.5) %}
-          {% set max_runtime_hours = 2 %}
+          {% set max_runtime_hours = 4 %}
           {{ (effekt_kw * max_runtime_hours * pris) | round(2) }}
 
       # PROGNOS - Effektbehov vid -10°C ute (för dimensionering)
@@ -370,8 +338,7 @@ counter:
 ############################################
 # AUTOMATIONER
 ############################################
-# NOTERING: Konfigurerbara värden definieras i node_anchors ovan.
-# De upprepas i automation-variablerna för att vara explicita och lätta att justera.
+# NOTERING: Gränsvärdena sätts i automationens variables nedan.
 
 # AUTO 1: Räkna värmetid (körs var 10:e minut)
 # Räknar upp counter för att begränsa total värmetid per dag
@@ -433,7 +400,7 @@ automation:
           rh_avaktivering: 55
           delta_abs_aktivering: 1.0
           delta_abs_avaktivering: 0.5
-          max_varmetid: 12
+          max_varmetid: 24
           
           # Sensorvärden
           temp_in: "{{ states('sensor.friggebod_temperatur') | float(0) }}"
@@ -466,7 +433,7 @@ automation:
           # - Relativ fukt > 60%
           # - Absolut fukt inne > ute + 1.0 g/m³
           # - Temperatur > 0°C
-          # - Daglig körtid < 12 perioder (2h)
+          # - Daglig körtid < 24 perioder (4h)
           - conditions:
               - condition: template
                 value_template: >

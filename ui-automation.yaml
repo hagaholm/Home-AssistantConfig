@@ -26,11 +26,10 @@ views:
         state_color: true
       - type: entities
         entities:
-          - automation.garage_komplett_smart_varmestyrning
-          - automation.garage_rakna_varmetid
-          - automation.garage_reset_varmetid
+          - automation.garage_klimatstyrning
+          - automation.garage_klimatlarm
           - automation.garage_mogelvarning
-        title: Garage värmestyrning
+        title: Garage Klimatstyrning
         show_header_toggle: true
         state_color: true
       - type: entities
@@ -101,8 +100,9 @@ views:
     cards:
       - type: entities
         entities:
-          - automation.forrad_temperaturlarm
-        title: Larm förråd
+          - automation.forrad_klimatlarm
+          - automation.garage_klimatlarm
+        title: Larm förråd & garage
         show_header_toggle: true
         state_color: true
       - type: entities
@@ -189,7 +189,7 @@ views:
 
       - type: entities
         entities:
-          - automation.forrad_temperaturlarm
+          - automation.forrad_klimatlarm
           - automation.frys_temperaturlarm
           - automation.kyl_temperaturlarm
         title: Larm temperatur

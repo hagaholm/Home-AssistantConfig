@@ -1076,14 +1076,16 @@ views:
           - sensor.forrad_temperature
           - sensor.forrad_luftfuktighet
           - sensor.apple_tv
-          - switch.forrad_elvarme          
+          - switch.forrad_elvarme
+          - input_text.forrad_klimat_status
         title: Förråd
         show_header_toggle: false
         state_color: true
       - type: entities
         entities:
-          - entity: switch.garage_elvarme
-            name: Elvärme
+          - entity: switch.garage_avfuktare
+            name: Avfuktare
+          - input_text.garage_klimat_status
           - sensor.garage_temperature
           - sensor.garage_humidity
           - sensor.garage_mogelrisk

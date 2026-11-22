@@ -3,303 +3,76 @@
 #           FÖRRÅD (STORAGE) CLIMATE PACKAGE       #
 #                                                  #
 ####################################################
-# Styrning av elvärme i förrådet baserat på temperatur och fukt.
-# Systemet skyddar mot frost och hög fuktighet samt räknar värmetid.
+# Förrådet förvarar oanvänd färg (vattenbaserad). Målet är:
+# - Aldrig frysa: min 8 °C vid givaren (marginal mot kalla hörn/golv,
+#   färg tål inte frost och skadas under ca 5 °C).
+# - Måttlig fukt: RH under ca 65 % så burkarna inte rostar.
+# - Jämn temperatur, aldrig onödigt varmt (max 15 °C).
 #
-# EXTERNA BEROENDEN (sensorer definierade på annat håll):
+# Styrningen görs av den gemensamma blueprinten
+# blueprints/automation/hagaholm/klimatstyrning_plugg.yaml
+# (samma logik som Garage). Gränserna justeras med input_number nedan.
+#
+# EXTERNA BEROENDEN:
 # - sensor.forrad_temperature (temperatur förråd, °C)
 # - sensor.forrad_luftfuktighet (relativ fukt förråd, %)
 # - sensor.ute (utomhustemperatur, °C)
-# - sensor.ute_friggebod_humidity (relativ fukt ute, %)
-# - switch.forrad_elvarme (main power switch för elvärme)
-# - notify.* (notification service, se input_text.forrad_notification_target)
+# - switch.forrad_elvarme (HomeKit-plugg för elementet)
+# - sensor.apple_tv (Zwift-pass: värmen pausas när Online, utom frostskydd)
+# - custom_templates/absolute_humidity.jinja, custom_templates/dew_point.jinja
 #
-# Funktioner:
-# - Frostskydd vid låg temperatur
-# - Fuktdriven värmestyrning
-# - Mögelriskberäkning (absolut fukt + relativ fukt)
-# - Automatisk värmetidsräkning per dag
-# - Daglig begränsning av värmekörning
-# - Mögelvarning vid högt värde
-
+# TIPS: Ställ elementets egen termostat på max så att pluggen styr.
 ####################################################
 
 ############################################
-# NOTIFIKATION-KONFIGURATION
+# INSTÄLLNINGAR
 ############################################
-# Ändra denna till din notification service (notify.email, notify.ntfy, etc.)
-input_text:
-  forrad_notification_target:
-    name: Förråd notifikation-target
-    initial: "notify.mobile_app_sm_a528b"
-    icon: mdi:bell
-
-############################################
-# KONFIGURERBARA VARIABLER
-############################################
-# Temperaturvärden (°C)
-homeassistant:
-  customize:
-    package.node_anchors:
-      # Temperaturvärden
-      temp_frostskydd: &temp_frostskydd 5
-      temp_min_for_fuktvarme: &temp_min_for_fuktvarme 0
-      
-      # Fuktvärden (%)
-      rh_aktivering: &rh_aktivering 60
-      rh_avaktivering: &rh_avaktivering 55
-      
-      # Absolut fukt (g/m³)
-      delta_abs_aktivering: &delta_abs_aktivering 1.0
-      delta_abs_avaktivering: &delta_abs_avaktivering 0.5
-      
-      # Mögelrisk
-      mogelrisk_troskel: &mogelrisk_troskel 75
-      mogelrisk_varning: &mogelrisk_varning 60
-      mogelrisk_varning_tid: &mogelrisk_varning_tid 6  # timmar
-      
-      # Värmestyrning
-      max_varmetid_per_dag: &max_varmetid_per_dag 12  # antal 10-min perioder (= 2h)
-      min_gangtid: &min_gangtid "00:30:00"  # minuter värmen ska köra minst
-      
-      # Övervakningsintervall
-      kontroll_intervall: &kontroll_intervall 5  # minuter
-      varmetid_ratt_intervall: &varmetid_ratt_intervall 10  # minuter
-
-############################################
-# FÖRRÅD – SMART FUKT & VÄRMESTYRNING
-############################################
-
-############################################
-# TEMPLATE SENSORER
-############################################
-# Beräknar absolut fukt och mögelrisk baserat på temperatur och relativ fuktighet.
-# Formler:
-# - Absolut fukt: Magnus-Tetens formel för mättnadstryck + idealgas-approximation
-# - Mögelrisk: Linjär funktion baserad på RH över tröskelvärde
-
-template:
-  - sensor:
-      # Beräknar absolut fukt inne i förrådet (g/m³)
-      # FORMEL: Magnus-Tetens approximation (gäller -40 till +60°C)
-      # - Mättnadstryck: es = 6.112 * e^((17.67*T)/(T+243.5))
-      # - Absolut fukt: AH = es * RH * 2.1674 / (273.15 + T)
-      # ANVÄNDNING: Jämför inne vs ute för fuktstyrning
-      - name: "Förråd absolut fukt inne"
-        unit_of_measurement: "g/m³"
-        state_class: "measurement"
-        icon: mdi:water
-        availability: >
-          {{ states('sensor.forrad_temperature') not in ['unknown', 'unavailable', '']
-             and states('sensor.forrad_luftfuktighet') not in ['unknown', 'unavailable', ''] }}
-        state: >
-          {% from 'absolute_humidity.jinja' import absolute_humidity %}
-          {% set T = states('sensor.forrad_temperature') | float(none) %}
-          {% set RH = states('sensor.forrad_luftfuktighet') | float(none) %}
-          {{ absolute_humidity(T, RH) }}
-
-      - name: "Förråd mögelrisk"
-        unit_of_measurement: "%"
-        device_class: "humidity"
-        icon: mdi:mushroom
-        availability: >
-          {{ states('sensor.forrad_temperature') not in ['unknown', 'unavailable', '']
-             and states('sensor.forrad_luftfuktighet') not in ['unknown', 'unavailable', ''] }}
-        state: >
-          {% set T = states('sensor.forrad_temperature') | float(0) %}
-          {% set RH = states('sensor.forrad_luftfuktighet') | float(0) %}
-
-          {% if T <= 0 %}
-            0
-          {% else %}
-            {# 1. Beräkna dynamisk fukt-tröskel baserat på temperatur #}
-            {% set troskel = 85 - (T * 0.5) %}
-            
-            {# 2. Håll tröskeln inom rimliga gränser (75% till 95%) #}
-            {% if troskel < 75 %} {% set troskel = 75 %} {% endif %}
-            {% if troskel > 95 %} {% set troskel = 95 %} {% endif %}
-            
-            {# 3. Beräkna risken från 0 till 100% #}
-            {% if RH <= troskel %}
-              0
-            {% else %}
-              {% set risk = ((RH - troskel) / (100 - troskel)) * 100 %}
-              {{ [ [risk, 0]|max, 100 ]|min | round(0) }}
-            {% endif %}
-          {% endif %}
-
-      # ENERGIFÖRBRUKNING - Aktuell effekt när elementet är på
-      - name: "Förråd aktuell effekt"
-        unit_of_measurement: "W"
-        device_class: "power"
-        state_class: "measurement"
-        icon: mdi:flash
-        state: >
-          {% if is_state('switch.forrad_elvarme', 'on') %}
-            {{ states('input_number.forrad_element_effekt') | float(750) }}
-          {% else %}
-            0
-          {% endif %}
-
-      # ENERGIFÖRBRUKNING - kWh sedan senaste reset
-      - name: "Förråd energiförbrukning total"
-        unit_of_measurement: "kWh"
-        device_class: "energy"
-        state_class: "total_increasing"
-        icon: mdi:lightning-bolt-circle
-        state: >
-          {% set runtime = states('counter.forrad_varme_tid') | int(0) %}
-          {% set effekt_kw = states('input_number.forrad_element_effekt') | float(750) / 1000 %}
-          {{ (runtime * 10 / 60 * effekt_kw) | round(2) }}
-
-      # KOSTNAD - Total kostnad baserat på energiförbrukning
-      - name: "Förråd värmekostnad total"
-        unit_of_measurement: "SEK"
-        icon: mdi:currency-sek
-        state: >
-          {% set kwh = states('sensor.forrad_energiforbrukning_total') | float(0) %}
-          {% set pris = states('input_number.forrad_elpris') | float(1.5) %}
-          {{ (kwh * pris) | round(2) }}
-
-      # FYSIK - Värmebehov per grad temperaturskillnad (W/°C)
-      - name: "Förråd värmebehov per grad"
-        unit_of_measurement: "W/°C"
-        icon: mdi:thermometer-lines
-        availability: >
-          {{ states('sensor.forrad_temperature') not in ['unknown', 'unavailable', '']
-             and states('sensor.ute') not in ['unknown', 'unavailable', ''] }}
-        state: >
-          {% set t_in = states('sensor.forrad_temperature') | float(0) %}
-          {% set t_out = states('sensor.ute') | float(0) %}
-          {% set delta_t = t_in - t_out %}
-          {% set effekt = states('input_number.forrad_element_effekt') | float(750) %}
-          {% if delta_t > 0.1 %}
-            {{ (effekt / delta_t) | round(1) }}
-          {% else %}
-            0
-          {% endif %}
-
-      # FYSIK - Uppskattat U-värde (W/(m²·K))
-      - name: "Förråd uppskattat U-värde"
-        unit_of_measurement: "W/(m²·K)"
-        icon: mdi:home-thermometer
-        availability: >
-          {{ states('sensor.forrad_temperature') not in ['unknown', 'unavailable', '']
-             and states('sensor.ute') not in ['unknown', 'unavailable', ''] }}
-        state: >
-          {% set varmebehov_per_grad = states('sensor.forrad_varmebehov_per_grad') | float(0) %}
-          {% set area_vagg = 32 %}
-          {% set area_tak = 12 %}
-          {% set area_golv = 12 %}
-          {% set total_area = area_vagg + area_tak + area_golv %}
-          {% if total_area > 0 %}
-            {{ (varmebehov_per_grad / total_area) | round(3) }}
-          {% else %}
-            unavailable
-          {% endif %}
-
-      # FYSIK - Specifik värmeprestanda (W/m²)
-      - name: "Förråd specifik värmeprestanda"
-        unit_of_measurement: "W/m²"
-        icon: mdi:home-lightning-bolt
-        state: >
-          {% set effekt = states('sensor.forrad_aktuell_effekt') | float(0) %}
-          {% set area = 12 %}
-          {{ (effekt / area) | round(1) }}
-
-      # FYSIK - Graddagar (°C·dag)
-      - name: "Förråd graddagar idag"
-        unit_of_measurement: "°C·dag"
-        icon: mdi:thermometer-minus
-        state: >
-          {% set t_in = states('sensor.forrad_temperature') | float(0) %}
-          {% set t_out = states('sensor.ute') | float(0) %}
-          {% set delta_t = t_in - t_out %}
-          {% set runtime_hours = states('counter.forrad_varme_tid') | int(0) * 10 / 60 %}
-          {{ (delta_t * runtime_hours / 24) | round(2) }}
-
-      # EFFEKTIVITET - COP (Coefficient of Performance)
-      - name: "Förråd COP"
-        icon: mdi:chart-line
-        state: "1.0"
-        attributes:
-          typ: "Direktelvärme"
-          förklaring: "Direktelvärme har alltid COP=1.0 (100% av elen blir värme)"
-
-      # EFFEKTIVITET - Energi per kubikmeter
-      - name: "Förråd energi per volym"
-        unit_of_measurement: "Wh/m³"
-        icon: mdi:cube-outline
-        state: >
-          {% set effekt = states('sensor.forrad_aktuell_effekt') | float(0) %}
-          {% set volym = 26.4 %}
-          {{ (effekt / volym) | round(1) }}
-
-      # PROGNOS - Uppskattad daglig kostnad vid kontinuerlig drift
-      - name: "Förråd daglig kostnad prognos"
-        unit_of_measurement: "SEK/dag"
-        icon: mdi:cash-clock
-        state: >
-          {% set effekt_kw = states('input_number.forrad_element_effekt') | float(750) / 1000 %}
-          {% set pris = states('input_number.forrad_elpris') | float(1.5) %}
-          {% set max_runtime_hours = 2 %}
-          {{ (effekt_kw * max_runtime_hours * pris) | round(2) }}
-
-      # PROGNOS - Effektbehov vid -10°C ute (för dimensionering)
-      - name: "Förråd effektbehov vid minus 10"
-        unit_of_measurement: "W"
-        icon: mdi:snowflake-thermometer
-        availability: >
-          {{ states('sensor.forrad_temperature') not in ['unknown', 'unavailable', '']
-             and states('sensor.ute') not in ['unknown', 'unavailable', ''] }}
-        state: >
-          {% set t_inne_onskat = 5 %}
-          {% set t_ute = -10 %}
-          {% set delta_t = t_inne_onskat - t_ute %}
-          {% set varmebehov_per_grad = states('sensor.forrad_varmebehov_per_grad') | float(50) %}
-          {{ (varmebehov_per_grad * delta_t) | round(0) }}
-
-      # ANALYS - Temperaturfall per timme när värmen är av
-      - name: "Förråd temperaturfall per timme"
-        unit_of_measurement: "°C/h"
-        icon: mdi:thermometer-chevron-down
-        state: >
-          {% set t_in = states('sensor.forrad_temperature') | float(0) %}
-          {% set t_out = states('sensor.ute') | float(0) %}
-          {% set u_varde = states('sensor.forrad_uppskattat_u_varde') | float(0.5) %}
-          {% set volym = 26.4 %}
-          {% set luftdensitet = 1.2 %}
-          {% set cp_luft = 1005 %}
-          {% set termisk_massa = volym * luftdensitet * cp_luft %}
-          {% set varmeforlust_w = u_varde * 54.8 * (t_in - t_out) %}
-          {% if termisk_massa > 0 %}
-            {{ (varmeforlust_w * 3600 / termisk_massa) | round(2) }}
-          {% else %}
-            unavailable
-          {% endif %}
-
-      # STATISTIK - Drift-tid i procent idag
-      - name: "Förråd drifttid procent"
-        unit_of_measurement: "%"
-        icon: mdi:percent
-        state: >
-          {% set runtime_periods = states('counter.forrad_varme_tid') | int(0) %}
-          {% set hour = now().hour %}
-          {% set minutes = now().minute %}
-          {% set elapsed_periods = (hour * 60 + minutes) / 10 %}
-          {% if elapsed_periods > 0 %}
-            {{ ((runtime_periods / elapsed_periods) * 100) | round(1) }}
-          {% else %}
-            0
-          {% endif %}
-
-############################################
-# ENERGIBERÄKNINGAR & FYSIK
-############################################
-# Beräknar energiförbrukning, värmebehov, U-värde och andra fysiska parametrar
-# Byggnadsdata: 12m² golvyta, 2.2m takhöjd = 26.4m³ volym
+input_boolean:
+  forrad_varme_auto:
+    name: Förråd värme automatik
+    icon: mdi:radiator
 
 input_number:
+  forrad_min_temp:
+    name: Förråd min temperatur
+    min: 3
+    max: 15
+    step: 0.5
+    unit_of_measurement: "°C"
+    icon: mdi:snowflake-thermometer
+    mode: box
+    initial: 8
+
+  forrad_max_temp:
+    name: Förråd max temperatur
+    min: 8
+    max: 25
+    step: 0.5
+    unit_of_measurement: "°C"
+    icon: mdi:thermometer-high
+    mode: box
+    initial: 15
+
+  forrad_rh_till:
+    name: Förråd RH starta över
+    min: 40
+    max: 90
+    step: 1
+    unit_of_measurement: "%"
+    icon: mdi:water-percent-alert
+    mode: box
+    initial: 65
+
+  forrad_rh_fran:
+    name: Förråd RH stoppa under
+    min: 35
+    max: 85
+    step: 1
+    unit_of_measurement: "%"
+    icon: mdi:water-percent
+    mode: box
+    initial: 58
+
   forrad_element_effekt:
     name: Förråd elementeffekt
     min: 0
@@ -310,8 +83,9 @@ input_number:
     mode: box
     initial: 750
 
+  # Används även av Garage.
   forrad_elpris:
-    name: Förråd elpris
+    name: Elpris förråd/garage
     min: 0
     max: 10
     step: 0.1
@@ -320,15 +94,147 @@ input_number:
     mode: box
     initial: 1.5
 
+input_text:
+  forrad_notification_target:
+    name: Förråd notifikation-target
+    initial: "notify.mobile_app_sm_a528b"
+    icon: mdi:bell
+
+  forrad_klimat_status:
+    name: Förråd klimatstatus
+    max: 255
+    icon: mdi:information-outline
+
 ############################################
-# UTILITY METERS - Daglig/Månatlig statistik
+# TEMPLATE SENSORER
 ############################################
+template:
+  - sensor:
+      # Absolut fukt inne (g/m³)
+      - name: "Förråd absolut fukt inne"
+        unit_of_measurement: "g/m³"
+        state_class: "measurement"
+        icon: mdi:water
+        availability: >
+          {{ states('sensor.forrad_temperature') | is_number
+             and states('sensor.forrad_luftfuktighet') | is_number }}
+        state: >
+          {% from 'absolute_humidity.jinja' import absolute_humidity %}
+          {{ absolute_humidity(states('sensor.forrad_temperature') | float,
+                               states('sensor.forrad_luftfuktighet') | float) }}
+
+      # Daggpunkt inne (°C) - ytor kallare än detta blir våta
+      - name: "Förråd daggpunkt"
+        unique_id: forrad_daggpunkt
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        icon: mdi:water-thermometer
+        availability: >
+          {{ states('sensor.forrad_temperature') | is_number
+             and states('sensor.forrad_luftfuktighet') | float(0) > 0 }}
+        state: >
+          {% from 'dew_point.jinja' import dew_point %}
+          {{ dew_point(states('sensor.forrad_temperature') | float,
+                       states('sensor.forrad_luftfuktighet') | float) }}
+
+      # Temperatur som krävs för att nå "RH stoppa under" med nuvarande fukt.
+      # Visar hur varmt styrningen behöver värma för att torka.
+      - name: "Förråd temp för mål-RH"
+        unique_id: forrad_temp_for_mal_rh
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        icon: mdi:thermometer-water
+        availability: >
+          {{ states('sensor.forrad_temperature') | is_number
+             and states('sensor.forrad_luftfuktighet') | float(0) > 0 }}
+        state: >
+          {% from 'dew_point.jinja' import temp_for_rh %}
+          {{ temp_for_rh(states('sensor.forrad_temperature') | float,
+                         states('sensor.forrad_luftfuktighet') | float,
+                         states('input_number.forrad_rh_fran') | float(58)) }}
+
+      - name: "Förråd mögelrisk"
+        unit_of_measurement: "%"
+        device_class: "humidity"
+        icon: mdi:mushroom
+        availability: >
+          {{ states('sensor.forrad_temperature') | is_number
+             and states('sensor.forrad_luftfuktighet') | is_number }}
+        state: >
+          {% set T = states('sensor.forrad_temperature') | float(0) %}
+          {% set RH = states('sensor.forrad_luftfuktighet') | float(0) %}
+          {% if T <= 0 %}
+            0
+          {% else %}
+            {# Dynamisk fukttröskel: lägre tröskel vid högre temperatur, 75-95 % #}
+            {% set troskel = [[85 - (T * 0.5), 75] | max, 95] | min %}
+            {% if RH <= troskel %}
+              0
+            {% else %}
+              {{ [[((RH - troskel) / (100 - troskel)) * 100, 0] | max, 100] | min | round(0) }}
+            {% endif %}
+          {% endif %}
+
+      # Effekt när elementet är på (pluggen mäter inte effekt)
+      - name: "Förråd aktuell effekt"
+        unit_of_measurement: "W"
+        device_class: "power"
+        state_class: "measurement"
+        icon: mdi:flash
+        state: >
+          {{ states('input_number.forrad_element_effekt') | float(750)
+             if is_state('switch.forrad_elvarme', 'on') else 0 }}
+
+      # Kostnad baserat på total energi
+      - name: "Förråd värmekostnad total"
+        unit_of_measurement: "SEK"
+        icon: mdi:currency-sek
+        state: >
+          {{ (states('sensor.forrad_energiforbrukning_total') | float(0)
+              * states('input_number.forrad_elpris') | float(1.5)) | round(2) }}
+
+      # Andel av dygnet (hittills) som värmen varit på
+      - name: "Förråd drifttid procent"
+        unit_of_measurement: "%"
+        icon: mdi:percent
+        state: >
+          {% set hours = (now() - today_at()).total_seconds() / 3600 %}
+          {% set on_h = states('sensor.forrad_varmetid_idag') | float(0) %}
+          {{ (on_h / hours * 100) | round(1) if hours > 0.1 else 0 }}
+
+############################################
+# DRIFTTID & ENERGI
+############################################
+sensor:
+  # Exakt drifttid idag (timmar) från pluggens historik
+  - platform: history_stats
+    name: Förråd värmetid idag
+    unique_id: forrad_varmetid_idag
+    entity_id: switch.forrad_elvarme
+    state: "on"
+    type: time
+    start: "{{ today_at() }}"
+    end: "{{ now() }}"
+
+  # Ackumulerad energi (kWh), nollställs aldrig
+  - platform: integration
+    name: Förråd energiförbrukning total
+    unique_id: forrad_energiforbrukning_total
+    source: sensor.forrad_aktuell_effekt
+    unit_prefix: k
+    method: left
+    round: 3
+    max_sub_interval:
+      minutes: 5
+
 utility_meter:
   forrad_energi_daglig:
     source: sensor.forrad_energiforbrukning_total
     cycle: daily
     name: Förråd energi idag
-    
+
   forrad_energi_manatlig:
     source: sensor.forrad_energiforbrukning_total
     cycle: monthly
@@ -338,176 +244,99 @@ utility_meter:
     source: sensor.forrad_varmekostnad_total
     cycle: daily
     name: Förråd kostnad idag
-    
+
   forrad_kostnad_manatlig:
     source: sensor.forrad_varmekostnad_total
     cycle: monthly
     name: Förråd kostnad denna månad
 
 ############################################
-# HELPERS
-############################################
-# Input boolean för att aktivera/avaktivera automatisk värmestyrning
-# Timer för minimum gångtid
-# Counter för att räkna värmetid per dag
-
-input_boolean:
-  forrad_varme_auto:
-    name: Förråd värme automatik
-    icon: mdi:radiator
-
-timer:
-  forrad_min_runtime:
-    name: Förråd min gångtid
-    duration: "00:30:00"  # 30 minuter minimum gångtid
-
-counter:
-  forrad_varme_tid:
-    name: Förråd värmetid idag
-    initial: 0
-    step: 1  # Räknar antalet 10-minuters perioder
-
-############################################
 # AUTOMATIONER
 ############################################
-# NOTERING: Konfigurerbara värden definieras i node_anchors ovan.
-# De upprepas i automation-variablerna för att vara explicita och lätta att justera.
-
-# AUTO 1: Räkna värmetid (körs var 10:e minut)
-# Räknar upp counter för att begränsa total värmetid per dag
 automation:
-  - alias: Förråd – räkna värmetid
-    description: Räknar upp värmetid varje 10:e minut när värmaren är på
+  # Styrning (gemensam blueprint, samma som Garage)
+  - alias: Förråd – klimatstyrning
+    id: forrad_klimatstyrning
+    use_blueprint:
+      path: hagaholm/klimatstyrning_plugg.yaml
+      input:
+        temp_sensor: sensor.forrad_temperature
+        humidity_sensor: sensor.forrad_luftfuktighet
+        outdoor_temp_sensor: sensor.ute
+        switch_entity: switch.forrad_elvarme
+        enable_entity: input_boolean.forrad_varme_auto
+        t_min_entity: input_number.forrad_min_temp
+        t_max_entity: input_number.forrad_max_temp
+        rh_on_entity: input_number.forrad_rh_till
+        rh_off_entity: input_number.forrad_rh_fran
+        status_entity: input_text.forrad_klimat_status
+        temp_hysteresis: 1.5
+        min_on_minutes: 15
+        min_off_minutes: 5
+        fallback_outdoor_temp: 3
+        # Zwift-pass i förrådet: ingen värme under träning (frostskydd gäller ändå)
+        pause_entity: sensor.apple_tv
+        pause_state: "Online"
+
+  # Larm: för kallt, värmen räcker inte, för varmt, för fuktigt.
+  # (Givare som slutar rapportera larmas redan av sensor_reading_missing.yaml.)
+  - alias: Förråd – klimatlarm
+    id: forrad_klimatlarm
+    mode: queued
     trigger:
-      - platform: time_pattern
-        minutes: "/10"  # Var 10:e minut
-    condition:
-      - condition: state
-        entity_id: switch.forrad_elvarme
-        state: "on"
-    action:
-      - service: counter.increment
-        target:
-          entity_id: counter.forrad_varme_tid
-
-  # AUTO 2: Reset värmetid vid midnatt
-  - alias: Förråd – reset värmetid
-    description: Nollställer värmetidsräknaren varje midnatt
-    trigger:
-      - platform: time
-        at: "00:00:00"
-    action:
-      - service: counter.reset
-        target:
-          entity_id: counter.forrad_varme_tid
-
-  # AUTO 3: HUVUDLOGIK - Smart värmestyrning
-  # Prioritetsordning:
-  # 1. FROSTSKYDD - Aktiveras vid låg temperatur
-  # 2. FUKTDRIVEN VÄRME - Reglerar för fuktbalans
-  # 3. AVAKTIVERING - Stänger av när villkor inte uppfyllda
-  - alias: Förråd – komplett smart värmestyrning
-    description: Styr värmaren baserat på temperatur, fukt och daglig körning
-    mode: restart
-    trigger:
-      - platform: time_pattern
-        minutes: "/5"  # Kontrollerar var 5:e minut
-      - platform: state
-        entity_id:
-          - sensor.forrad_temperature
-          - sensor.forrad_luftfuktighet
-          - sensor.ute
-          - sensor.ute_friggebod_humidity
-
-    condition:
-      - condition: state
-        entity_id: input_boolean.forrad_varme_auto
-        state: "on"
-
+      - platform: template
+        value_template: >
+          {{ states('sensor.forrad_temperature') | float(99)
+             < states('input_number.forrad_min_temp') | float(8) - 3 }}
+        for: "00:15:00"
+        id: lag_temp
+      - platform: template
+        value_template: >
+          {{ is_state('switch.forrad_elvarme', 'on')
+             and states('sensor.forrad_temperature') | float(99)
+                 < states('input_number.forrad_min_temp') | float(8) - 1 }}
+        for: "03:00:00"
+        id: varme_racker_inte
+      - platform: template
+        value_template: >
+          {{ states('sensor.forrad_temperature') | float(-99)
+             > states('input_number.forrad_max_temp') | float(15) + 4
+             and states('sensor.ute') | float(99) < 10 }}
+        for: "00:30:00"
+        id: hog_temp
+      - platform: template
+        value_template: >
+          {{ states('sensor.forrad_luftfuktighet') | float(0)
+             > states('input_number.forrad_rh_till') | float(65) + 10 }}
+        for: "03:00:00"
+        id: hog_fukt
     action:
       - variables:
-          # Konfigurerbara värden
-          temp_frostskydd: 5
-          temp_min_for_fuktvarme: 0
-          rh_aktivering: 60
-          rh_avaktivering: 55
-          delta_abs_aktivering: 1.0
-          delta_abs_avaktivering: 0.5
-          max_varmetid: 12
-          
-          # Sensorvärden
-          temp_in: "{{ states('sensor.forrad_temperature') | float(0) }}"
-          rh_in: "{{ states('sensor.forrad_luftfuktighet') | float(0) }}"
-          abs_in: "{{ states('sensor.forrad_absolut_fukt_inne') | float(0) }}"
-          abs_out: "{{ states('sensor.utomhus_absolut_fukt') | float(0) }}"
-          delta_abs: "{{ abs_in - abs_out }}"
-          runtime_ok: "{{ states('counter.forrad_varme_tid') | int(0) < max_varmetid }}"
+          t: "{{ states('sensor.forrad_temperature') }}"
+          rh: "{{ states('sensor.forrad_luftfuktighet') }}"
+          ute: "{{ states('sensor.ute') }}"
+          rubrik: >-
+            {{ {'lag_temp': 'Förråd - för kallt för färgen',
+                'varme_racker_inte': 'Förråd - värmen räcker inte',
+                'hog_temp': 'Förråd - för varmt',
+                'hog_fukt': 'Förråd - hög luftfuktighet'}[trigger.id] }}
+          text: >-
+            {{ {'lag_temp': 'Färg kan skadas. Kontrollera elementet, pluggen och att automatiken är på.',
+                'varme_racker_inte': 'Elementet har varit på i 3 h men temperaturen är fortfarande under min. Är elementets termostat på max? Är dörren stängd?',
+                'hog_temp': 'Temperaturen är långt över max fast det är kallt ute. Har pluggen fastnat i läge på?',
+                'hog_fukt': 'RH har varit högt i 3 h. Värmen hinner inte torka, kontrollera läckage/ventilation.'}[trigger.id] }}
+      - service: "{{ states('input_text.forrad_notification_target') }}"
+        data:
+          title: "{{ rubrik }}"
+          message: >-
+            {{ text }}
+            Temp: {{ t }} °C, RH: {{ rh }} %, ute: {{ ute }} °C.
+            Status: {{ states('input_text.forrad_klimat_status') }}
 
-      - choose:
-
-          # PRIORITET 1: FROSTSKYDD
-          # Aktiveras vid låg temperatur för att skydda mot frostskador
-          - conditions:
-              - condition: template
-                value_template: "{{ temp_in < temp_frostskydd }}"
-            sequence:
-              - service: switch.turn_on
-                target:
-                  entity_id: switch.forrad_elvarme
-              - condition: state
-                entity_id: timer.forrad_min_runtime
-                state: "idle"
-              - service: timer.start
-                target:
-                  entity_id: timer.forrad_min_runtime
-
-          # PRIORITET 2: FUKTDRIVEN VÄRME
-          # Aktiveras när:
-          # - Relativ fukt > 60%
-          # - Absolut fukt inne > ute + 1.0 g/m³
-          # - Temperatur > 0°C
-          # - Daglig körtid < 12 perioder (2h)
-          - conditions:
-              - condition: template
-                value_template: >
-                  {{ rh_in > rh_aktivering
-                     and delta_abs > delta_abs_aktivering
-                     and temp_in > temp_min_for_fuktvarme
-                     and runtime_ok }}
-            sequence:
-              - service: switch.turn_on
-                target:
-                  entity_id: switch.forrad_elvarme
-              - condition: state
-                entity_id: timer.forrad_min_runtime
-                state: "idle"
-              - service: timer.start
-                target:
-                  entity_id: timer.forrad_min_runtime
-
-          # PRIORITET 3: STÄNG AV
-          # Avaktiveras när:
-          # - Relativ fukt < 55% ELLER
-          # - Absolut fukt-delta < 0.5 g/m³ ELLER
-          # - Daglig körtid uppnådd
-          # OCH minimum gångtid är över
-          - conditions:
-              - condition: template
-                value_template: >
-                  {{ rh_in < rh_avaktivering or delta_abs < delta_abs_avaktivering or not runtime_ok }}
-              - condition: state
-                entity_id: timer.forrad_min_runtime
-                state: "idle"
-            sequence:
-              - service: switch.turn_off
-                target:
-                  entity_id: switch.forrad_elvarme
-
-  # AUTO 4: MÖGELVARNING
-  # Skickar notifikation om mögelrisken är högt under längre tid.
-  # Notification-target kan ändras via input_text.forrad_notification_target
+  # Mögelvarning när mögelrisken är hög länge
   - alias: Förråd – mögelvarning
-    description: Varnar när mögelrisken är över 50% i mer än 6 timmar
+    id: forrad_mogelvarning
+    description: Varnar när mögelrisken är över 50 % i mer än 6 timmar
     trigger:
       - platform: numeric_state
         entity_id: sensor.forrad_mogelrisk
@@ -523,4 +352,3 @@ automation:
             RH: {{ states('sensor.forrad_luftfuktighet') }}%
             Mögelrisk: {{ states('sensor.forrad_mogelrisk') }}%
             Åtgärd: Öka ventilation eller värmning för att sänka fuktigheten.
-

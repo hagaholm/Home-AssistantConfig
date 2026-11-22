@@ -20,13 +20,15 @@
 # Automation Logic:
 # 1. Apple TV Online → Turn off heater, Turn on dehumidifier
 # 2. Apple TV Offline → Wait 15 min → Turn off dehumidifier
-# 3. Heater remains off until manual re-enable
+#    (only if input_boolean.garage_varme_auto is off; otherwise the
+#    garage climate controller decides)
+# 3. Förråd heater: "Förråd – klimatstyrning" pauses while Apple TV is
+#    Online (frost protection still applies) and resumes automatically.
 #
 # Design Pattern:
 # - Mode: single (prevent concurrent triggers)
 # - 15-minute delay allows cool-down period
 # - Manual heater control (not auto-restored)
-# - Input boolean tracks active Zwift session
 #
 # Safety Notes:
 # - Prevents excessive heat during intense training
@@ -41,15 +43,6 @@
 # BESKRIVNING:
 # Zwift-träningsautomationer (garage) som styr värme/avfuktare vid träningspass.
 #
-
-#####################
-### Input Boolean ###
-#####################
-input_boolean:
-  zwift:
-    name: Zwift används
-    # Tracks active Zwift training session
-    # Set automatically by Apple TV Online/Offline status
 
 ##################
 ### AUTOMATION ###
@@ -87,5 +80,12 @@ automation:
     action:
       - delay:
           seconds: 900
-      - service: homeassistant.turn_off
-        entity_id: switch.garage_avfuktare 
+      # Om garagets klimatautomatik är på tar den över avfuktaren
+      # (stänger av när RH är under gränsen). Annars stäng av som förut.
+      - if:
+          - condition: state
+            entity_id: input_boolean.garage_varme_auto
+            state: "off"
+        then:
+          - service: homeassistant.turn_off
+            entity_id: switch.garage_avfuktare

@@ -200,15 +200,14 @@ views:
           - automation.ventilation_auto_tuning_advisor
           - automation.ventilation_anomaly_detection
 
-      # Heating - Garage
+      # Garage climate control
       - type: entities
-        title: 🔥 Garage Värme
+        title: 🔥 Garage Klimatstyrning
         show_header_toggle: true
         state_color: true
         entities:
-          - automation.garage_komplett_smart_varmestyrning
-          - automation.garage_rakna_varmetid
-          - automation.garage_reset_varmetid
+          - automation.garage_klimatstyrning
+          - automation.garage_klimatlarm
           - automation.garage_mogelvarning
 
       # Heating - Friggebod
@@ -228,10 +227,9 @@ views:
         show_header_toggle: true
         state_color: true
         entities:
-          - automation.forrad_komplett_smart_varmestyrning
-          - automation.forrad_rakna_varmetid
-          - automation.forrad_reset_varmetid
-          - automation.forrad_temperaturlarm
+          - automation.forrad_klimatstyrning
+          - automation.forrad_klimatlarm
+          - automation.forrad_mogelvarning
 
   #######################################################
   # CAMERAS & SECURITY - Frigate & Detection
@@ -346,7 +344,7 @@ views:
         entities:
           - automation.frys_temperaturlarm
           - automation.kyl_temperaturlarm
-          - automation.forrad_temperaturlarm
+          - automation.forrad_klimatlarm
 
       # Temperature Alarms - Building
       - type: entities

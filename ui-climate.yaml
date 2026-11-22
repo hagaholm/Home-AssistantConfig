@@ -106,6 +106,10 @@ views:
             name: Förråd
             icon: mdi:radiator
           - type: tile
+            entity: switch.garage_avfuktare
+            name: Garage avfuktare
+            icon: mdi:air-humidifier
+          - type: tile
             entity: switch.friggebod_elvarme
             name: Friggebod
             icon: mdi:radiator
@@ -260,18 +264,26 @@ views:
 
       # --- FÖRRÅD ---
       - type: heading
-        heading: 📦 Förråd (Smart Fukt- & Värmestyrning)
+        heading: 📦 Förråd (färgförråd, frostfritt och torrt)
 
       - type: entities
         title: Förråd Drift & Miljö
         state_color: true
         entities:
+          - entity: input_boolean.forrad_varme_auto
+            name: Automatik
+          - entity: input_text.forrad_klimat_status
+            name: Status
           - entity: switch.forrad_elvarme
             name: Elvärme switch
           - entity: sensor.forrad_temperature
             name: Temperatur inne
           - entity: sensor.forrad_luftfuktighet
             name: Luftfuktighet inne
+          - entity: sensor.forrad_daggpunkt
+            name: Daggpunkt
+          - entity: sensor.forrad_temp_for_mal_rh
+            name: Temp som krävs för mål-RH
           - entity: sensor.forrad_absolut_fukt_inne
             name: Absolut fukt inne
           - entity: sensor.forrad_mogelrisk
@@ -303,19 +315,30 @@ views:
             needle: true
 
       - type: entities
-        title: Förråd Energi & Byggnadsfysik
+        title: Förråd Energi
         state_color: true
         entities:
           - entity: sensor.forrad_energi_idag
             name: Energi idag
           - entity: sensor.forrad_kostnad_idag
             name: Kostnad idag
-          - entity: sensor.forrad_varmebehov_per_grad
-            name: Värmebehov per °C (W/°C)
-          - entity: sensor.forrad_uppskattat_u_varde
-            name: Uppskattat U-värde (W/m²K)
-          - entity: sensor.forrad_temperaturfall_per_timme
-            name: Temperaturfall (°C/h)
+          - entity: sensor.forrad_energi_denna_manad
+            name: Energi denna månad
+          - entity: sensor.forrad_kostnad_denna_manad
+            name: Kostnad denna månad
+
+      - type: history-graph
+        title: Förråd senaste dygnet
+        hours_to_show: 24
+        entities:
+          - entity: sensor.forrad_temperature
+            name: Temperatur
+          - entity: sensor.forrad_daggpunkt
+            name: Daggpunkt
+          - entity: sensor.forrad_luftfuktighet
+            name: RH
+          - entity: switch.forrad_elvarme
+            name: Elvärme
 
       # --- FRIGGEBOD ---
       - type: heading
@@ -378,28 +401,58 @@ views:
 
       # --- GARAGE ---
       - type: heading
-        heading: Garage (Smart Fukt- & Värmestyrning)
+        heading: 🚗 Garage (vinterförvaring, torrt och jämnt)
 
       - type: entities
         title: Garage Drift & Miljö
         state_color: true
         entities:
           - entity: input_boolean.garage_varme_auto
-            name: Värmeautomatik
-          - entity: switch.garage_elvarme
-            name: Garage elvärme (brytare läggs till senare)
+            name: Automatik
+          - entity: input_text.garage_klimat_status
+            name: Status
+          - entity: switch.garage_avfuktare
+            name: Avfuktare (plugg)
           - entity: sensor.garage_temperature
             name: Temperatur inne
           - entity: sensor.garage_humidity
             name: Luftfuktighet inne
+          - entity: sensor.garage_daggpunkt
+            name: Daggpunkt
+          - entity: sensor.garage_kondensmarginal
+            name: Kondensmarginal (temp − daggpunkt)
           - entity: sensor.garage_absolut_fukt_inne
             name: Absolut fukt inne
           - entity: sensor.garage_mogelrisk
             name: Mögelrisk
-          - entity: counter.garage_varme_tid
-            name: Värmetid idag
-          - entity: timer.garage_min_runtime
-            name: Minsta gångtid
+          - entity: sensor.garage_drifttid_idag
+            name: Drifttid idag
+
+      - type: entities
+        title: Garage Energi
+        state_color: true
+        entities:
+          - entity: sensor.garage_energi_idag
+            name: Energi idag
+          - entity: sensor.garage_kostnad_idag
+            name: Kostnad idag
+          - entity: sensor.garage_energi_denna_manad
+            name: Energi denna månad
+          - entity: sensor.garage_kostnad_denna_manad
+            name: Kostnad denna månad
+
+      - type: history-graph
+        title: Garage senaste dygnet
+        hours_to_show: 24
+        entities:
+          - entity: sensor.garage_temperature
+            name: Temperatur
+          - entity: sensor.garage_daggpunkt
+            name: Daggpunkt
+          - entity: sensor.garage_humidity
+            name: RH
+          - entity: switch.garage_avfuktare
+            name: Avfuktare
 
       # --- ÖVRIGA ZONER ---
       - type: heading
@@ -481,18 +534,22 @@ views:
         heading: 🔥 Värmestyrning Automationer
 
       - type: entities
-        title: Förråd & Friggebod Värmestyrning
+        title: Förråd, Garage & Friggebod Klimatstyrning
         show_header_toggle: true
         state_color: true
         entities:
-          - entity: automation.forrad_komplett_smart_varmestyrning
-            name: Förråd smart värmestyrning
-          - entity: automation.forrad_rakna_varmetid
-            name: Förråd räkna värmetid
-          - entity: automation.forrad_reset_varmetid
-            name: Förråd reset värmetid
+          - entity: automation.forrad_klimatstyrning
+            name: Förråd klimatstyrning
+          - entity: automation.forrad_klimatlarm
+            name: Förråd klimatlarm
           - entity: automation.forrad_mogelvarning
             name: Förråd mögelvarning
+          - entity: automation.garage_klimatstyrning
+            name: Garage klimatstyrning
+          - entity: automation.garage_klimatlarm
+            name: Garage klimatlarm
+          - entity: automation.garage_mogelvarning
+            name: Garage mögelvarning
           - entity: automation.friggebod_komplett_smart_varmestyrning
             name: Friggebod smart värmestyrning
           - entity: automation.friggebod_rakna_varmetid
@@ -518,8 +575,6 @@ views:
             name: Frys temperaturlarm
           - entity: automation.kyl_temperaturlarm
             name: Kyl temperaturlarm
-          - entity: automation.forrad_temperaturlarm
-            name: Förråd temperaturlarm
           - entity: automation.friggebod_temperaturlarm
             name: Friggebod temperaturlarm
           - entity: automation.uterum_temperaturlarm
@@ -574,14 +629,39 @@ views:
         heading: 📦 Förråd & 🏡 Friggebod Parametrar
 
       - type: entities
-        title: Förråd Värme- & Elprisinställningar
+        title: Förråd Klimatgränser & Elpris
         state_color: true
         entities:
+          - entity: input_number.forrad_min_temp
+            name: Min temperatur (frostskydd)
+          - entity: input_number.forrad_max_temp
+            name: Max temperatur
+          - entity: input_number.forrad_rh_till
+            name: RH starta över
+          - entity: input_number.forrad_rh_fran
+            name: RH stoppa under
           - entity: input_number.forrad_element_effekt
             name: Elementeffekt (Watt)
           - entity: input_number.forrad_elpris
-            name: Elpris (SEK/kWh)
+            name: Elpris förråd/garage (SEK/kWh)
           - entity: input_text.forrad_notification_target
+            name: Notifikation målenhet
+
+      - type: entities
+        title: Garage Klimatgränser
+        state_color: true
+        entities:
+          - entity: input_number.garage_min_temp
+            name: Min temperatur
+          - entity: input_number.garage_max_temp
+            name: Max temperatur
+          - entity: input_number.garage_rh_till
+            name: RH starta över
+          - entity: input_number.garage_rh_fran
+            name: RH stoppa under
+          - entity: input_number.garage_avfuktare_effekt
+            name: Avfuktarens effekt (Watt)
+          - entity: input_text.garage_notification_target
             name: Notifikation målenhet
 
       - type: entities

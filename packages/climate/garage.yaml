@@ -3,224 +3,319 @@
 #           GARAGE KLIMAT PACKAGE                  #
 #                                                  #
 ####################################################
-# Styr elvärme och övervakar klimat i garaget baserat på temperatur och fukt.
-# Systemet skyddar mot frost, reglerar fukt och varnar vid hög mögelrisk.
+# Garaget vinterförvarar en sportbil hela säsongen. Målet är:
+# - Torrt: RH 50-58 % (rost på bromsskivor/blank plåt, mögel i inredning).
+# - Jämn, sval temperatur, min 3 °C (batteriunderhållare, ingen frost).
+#   En varm garage behövs inte; snabba temperaturhöjningar ger kondens
+#   på kall plåt, därför längre minsta på-/av-tid och liten hysteres.
 #
-# EXTERNA BEROENDEN (sensorer definierade på annat håll):
-# - sensor.garage_temperature (temperatur garage, °C)
-# - sensor.garage_humidity (relativ fukt garage, %)
+# Utrustning: billig avfuktare med värmefunktion på en smartplugg.
+# Pluggen ger ström, avfuktaren gör jobbet (och värmer lite).
+#
+# VIKTIGT OM AVFUKTAREN:
+# - Ställ avfuktarens egen hygrostat på lägsta/kontinuerlig drift så att
+#   pluggen styr.
+# - Kontrollera att den startar av sig själv när strömmen kommer tillbaka.
+#   Många billiga modeller går upp i standby; då fungerar inte pluggstyrning.
+#   Larmet "avfuktaren verkar inte torka" nedan fångar detta och full vattentank.
+#
+# Styrningen görs av samma blueprint som Förråd:
+# blueprints/automation/hagaholm/klimatstyrning_plugg.yaml
+#
+# EXTERNA BEROENDEN:
+# - sensor.garage_temperature, sensor.garage_humidity
 # - sensor.ute (utomhustemperatur, °C)
-# - sensor.ute_friggebod_humidity (relativ fukt ute, %)
-# - switch.garage_elvarme (framtida brytare, namn: Garage elvärme)
-# - notify.* (notification service, se input_text.garage_notification_target)
-#
-# Funktioner:
-# - Frostskydd och fuktdriven värmestyrning
-# - Daglig begränsning av värmetid och minsta gångtid
-# - Mögelriskberäkning (absolut fukt + relativ fukt)
-# - Mögelvarning vid högt värde
+# - switch.garage_avfuktare (HomeKit-plugg; enheten måste vara aktiverad i HA)
+# - input_number.forrad_elpris (gemensamt elpris, definierat i forrad.yaml)
 ####################################################
 
 ############################################
-# NOTIFIKATION-KONFIGURATION
+# INSTÄLLNINGAR
 ############################################
+input_boolean:
+  garage_varme_auto:
+    name: Garage klimat automatik
+    icon: mdi:air-humidifier
+
+input_number:
+  garage_min_temp:
+    name: Garage min temperatur
+    min: 0
+    max: 12
+    step: 0.5
+    unit_of_measurement: "°C"
+    icon: mdi:snowflake-thermometer
+    mode: box
+    initial: 3
+
+  garage_max_temp:
+    name: Garage max temperatur
+    min: 5
+    max: 25
+    step: 0.5
+    unit_of_measurement: "°C"
+    icon: mdi:thermometer-high
+    mode: box
+    initial: 15
+
+  garage_rh_till:
+    name: Garage RH starta över
+    min: 40
+    max: 85
+    step: 1
+    unit_of_measurement: "%"
+    icon: mdi:water-percent-alert
+    mode: box
+    initial: 58
+
+  garage_rh_fran:
+    name: Garage RH stoppa under
+    min: 35
+    max: 80
+    step: 1
+    unit_of_measurement: "%"
+    icon: mdi:water-percent
+    mode: box
+    initial: 50
+
+  garage_avfuktare_effekt:
+    name: Garage avfuktare effekt
+    min: 0
+    max: 2000
+    step: 10
+    unit_of_measurement: "W"
+    icon: mdi:lightning-bolt
+    mode: box
+    initial: 400
+
 input_text:
   garage_notification_target:
-    name: garage notifikation-target
+    name: Garage notifikation-target
     initial: "notify.mobile_app_sm_a528b"
     icon: mdi:bell
 
-############################################
-# KONFIGURERBARA VARIABLER
-############################################
-homeassistant:
-  customize:
-    package.node_anchors:
-      # Mögelrisk
-      mogelrisk_troskel: &mogelrisk_troskel 75
-      mogelrisk_varning: &mogelrisk_varning 60
-      mogelrisk_varning_tid: &mogelrisk_varning_tid 6  # timmar
+  garage_klimat_status:
+    name: Garage klimatstatus
+    max: 255
+    icon: mdi:information-outline
 
 ############################################
 # TEMPLATE SENSORER
 ############################################
 template:
   - sensor:
-      # Beräknar absolut fukt inne (g/m³)
       - name: "Garage absolut fukt inne"
         unit_of_measurement: "g/m³"
         state_class: "measurement"
         icon: mdi:water
         availability: >
-          {{ states('sensor.garage_temperature') not in ['unknown', 'unavailable', '']
-             and states('sensor.garage_humidity') not in ['unknown', 'unavailable', ''] }}
+          {{ states('sensor.garage_temperature') | is_number
+             and states('sensor.garage_humidity') | is_number }}
         state: >
           {% from 'absolute_humidity.jinja' import absolute_humidity %}
-          {% set T = states('sensor.garage_temperature') | float(none) %}
-          {% set RH = states('sensor.garage_humidity') | float(none) %}
-          {{ absolute_humidity(T, RH) }}
+          {{ absolute_humidity(states('sensor.garage_temperature') | float,
+                               states('sensor.garage_humidity') | float) }}
 
-      # Beräknar mögelrisk baserat på relativ fuktighet
+      # Daggpunkt: bilens plåt kallare än detta = kondens
+      - name: "Garage daggpunkt"
+        unique_id: garage_daggpunkt
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        icon: mdi:water-thermometer
+        availability: >
+          {{ states('sensor.garage_temperature') | is_number
+             and states('sensor.garage_humidity') | float(0) > 0 }}
+        state: >
+          {% from 'dew_point.jinja' import dew_point %}
+          {{ dew_point(states('sensor.garage_temperature') | float,
+                       states('sensor.garage_humidity') | float) }}
+
+      # Marginal mellan lufttemperatur och daggpunkt. Under ca 3 °C finns
+      # risk för kondens på bilen vid snabba temperaturändringar.
+      - name: "Garage kondensmarginal"
+        unique_id: garage_kondensmarginal
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        icon: mdi:car-defrost-rear
+        availability: "{{ states('sensor.garage_daggpunkt') | is_number and states('sensor.garage_temperature') | is_number }}"
+        state: >
+          {{ (states('sensor.garage_temperature') | float - states('sensor.garage_daggpunkt') | float) | round(1) }}
+
       - name: "Garage mögelrisk"
         unit_of_measurement: "%"
         device_class: "humidity"
         icon: mdi:mushroom
         availability: >
-          {{ states('sensor.garage_temperature') not in ['unknown', 'unavailable', '']
-             and states('sensor.garage_humidity') not in ['unknown', 'unavailable', ''] }}
+          {{ states('sensor.garage_temperature') | is_number
+             and states('sensor.garage_humidity') | is_number }}
         state: >
           {% set T = states('sensor.garage_temperature') | float(0) %}
           {% set RH = states('sensor.garage_humidity') | float(0) %}
-
           {% if T <= 0 %}
             0
           {% else %}
-            {# 1. Beräkna dynamisk fukt-tröskel baserat på temperatur #}
-            {% set troskel = 85 - (T * 0.5) %}
-            
-            {# 2. Håll tröskeln inom rimliga gränser (75% till 95%) #}
-            {% if troskel < 75 %} {% set troskel = 75 %} {% endif %}
-            {% if troskel > 95 %} {% set troskel = 95 %} {% endif %}
-            
-            {# 3. Beräkna risken från 0 till 100% #}
+            {% set troskel = [[85 - (T * 0.5), 75] | max, 95] | min %}
             {% if RH <= troskel %}
               0
             {% else %}
-              {% set risk = ((RH - troskel) / (100 - troskel)) * 100 %}
-              {{ [ [risk, 0]|max, 100 ]|min | round(0) }}
+              {{ [[((RH - troskel) / (100 - troskel)) * 100, 0] | max, 100] | min | round(0) }}
             {% endif %}
           {% endif %}
 
-############################################
-# VÄRMEHELPERS
-############################################
-input_boolean:
-  garage_varme_auto:
-    name: Garage värme automatik
-    icon: mdi:radiator
+      - name: "Garage aktuell effekt"
+        unit_of_measurement: "W"
+        device_class: "power"
+        state_class: "measurement"
+        icon: mdi:flash
+        state: >
+          {{ states('input_number.garage_avfuktare_effekt') | float(400)
+             if is_state('switch.garage_avfuktare', 'on') else 0 }}
 
-timer:
-  garage_min_runtime:
-    name: Garage min gångtid
-    duration: "00:30:00"
+      - name: "Garage klimatkostnad total"
+        unit_of_measurement: "SEK"
+        icon: mdi:currency-sek
+        state: >
+          {{ (states('sensor.garage_energiforbrukning_total') | float(0)
+              * states('input_number.forrad_elpris') | float(1.5)) | round(2) }}
 
-counter:
-  garage_varme_tid:
-    name: Garage värmetid idag
-    initial: 0
-    step: 1
+      - name: "Garage drifttid procent"
+        unit_of_measurement: "%"
+        icon: mdi:percent
+        state: >
+          {% set hours = (now() - today_at()).total_seconds() / 3600 %}
+          {% set on_h = states('sensor.garage_drifttid_idag') | float(0) %}
+          {{ (on_h / hours * 100) | round(1) if hours > 0.1 else 0 }}
+
+############################################
+# DRIFTTID & ENERGI
+############################################
+sensor:
+  - platform: history_stats
+    name: Garage drifttid idag
+    unique_id: garage_drifttid_idag
+    entity_id: switch.garage_avfuktare
+    state: "on"
+    type: time
+    start: "{{ today_at() }}"
+    end: "{{ now() }}"
+
+  - platform: integration
+    name: Garage energiförbrukning total
+    unique_id: garage_energiforbrukning_total
+    source: sensor.garage_aktuell_effekt
+    unit_prefix: k
+    method: left
+    round: 3
+    max_sub_interval:
+      minutes: 5
+
+utility_meter:
+  garage_energi_daglig:
+    source: sensor.garage_energiforbrukning_total
+    cycle: daily
+    name: Garage energi idag
+
+  garage_energi_manatlig:
+    source: sensor.garage_energiforbrukning_total
+    cycle: monthly
+    name: Garage energi denna månad
+
+  garage_kostnad_daglig:
+    source: sensor.garage_klimatkostnad_total
+    cycle: daily
+    name: Garage kostnad idag
+
+  garage_kostnad_manatlig:
+    source: sensor.garage_klimatkostnad_total
+    cycle: monthly
+    name: Garage kostnad denna månad
 
 ############################################
 # AUTOMATIONER
 ############################################
 automation:
-  - alias: Garage – räkna värmetid
-    description: Räknar upp värmetid var tionde minut när värmaren är på
-    trigger:
-      - platform: time_pattern
-        minutes: "/10"
-    condition:
-      - condition: state
-        entity_id: switch.garage_elvarme
-        state: "on"
-    action:
-      - service: counter.increment
-        target:
-          entity_id: counter.garage_varme_tid
+  - alias: Garage – klimatstyrning
+    id: garage_klimatstyrning
+    use_blueprint:
+      path: hagaholm/klimatstyrning_plugg.yaml
+      input:
+        temp_sensor: sensor.garage_temperature
+        humidity_sensor: sensor.garage_humidity
+        outdoor_temp_sensor: sensor.ute
+        switch_entity: switch.garage_avfuktare
+        enable_entity: input_boolean.garage_varme_auto
+        t_min_entity: input_number.garage_min_temp
+        t_max_entity: input_number.garage_max_temp
+        rh_on_entity: input_number.garage_rh_till
+        rh_off_entity: input_number.garage_rh_fran
+        status_entity: input_text.garage_klimat_status
+        temp_hysteresis: 1.0
+        # Kompressorskydd och jämn temperatur
+        min_on_minutes: 20
+        min_off_minutes: 10
+        fallback_outdoor_temp: 0
 
-  - alias: Garage – reset värmetid
-    description: Nollställer värmetidsräknaren varje midnatt
+  # Larm. (Givare som slutar rapportera larmas redan av sensor_reading_missing.yaml.)
+  - alias: Garage – klimatlarm
+    id: garage_klimatlarm
+    mode: queued
     trigger:
-      - platform: time
-        at: "00:00:00"
-    action:
-      - service: counter.reset
-        target:
-          entity_id: counter.garage_varme_tid
-
-  - alias: Garage – komplett smart värmestyrning
-    description: Styr garagets elvärme baserat på temperatur, fukt och daglig körtid
-    mode: restart
-    trigger:
-      - platform: time_pattern
-        minutes: "/5"
-      - platform: state
-        entity_id:
-          - sensor.garage_temperature
-          - sensor.garage_humidity
-          - sensor.ute
-          - sensor.ute_friggebod_humidity
-    condition:
-      - condition: state
-        entity_id: input_boolean.garage_varme_auto
-        state: "on"
+      - platform: template
+        value_template: >
+          {{ states('sensor.garage_temperature') | float(99)
+             < states('input_number.garage_min_temp') | float(3) - 3 }}
+        for: "00:30:00"
+        id: lag_temp
+      - platform: template
+        value_template: >
+          {{ states('sensor.garage_humidity') | float(0)
+             > states('input_number.garage_rh_till') | float(58) + 10 }}
+        for: "03:00:00"
+        id: hog_fukt
+      # Pluggen på länge men fukten sjunker inte: full tank, standby
+      # efter strömavbrott eller trasig avfuktare.
+      - platform: template
+        value_template: >
+          {{ is_state('switch.garage_avfuktare', 'on')
+             and states('sensor.garage_humidity') | float(0)
+                 > states('input_number.garage_rh_till') | float(58) }}
+        for: "06:00:00"
+        id: avfuktare_torkar_inte
+      - platform: template
+        value_template: >
+          {{ states('sensor.garage_temperature') | float(-99)
+             > states('input_number.garage_max_temp') | float(15) + 4
+             and states('sensor.ute') | float(99) < 10 }}
+        for: "00:30:00"
+        id: hog_temp
     action:
       - variables:
-          temp_frostskydd: 5
-          temp_min_for_fuktvarme: 0
-          rh_aktivering: 60
-          rh_avaktivering: 55
-          delta_abs_aktivering: 1.0
-          delta_abs_avaktivering: 0.5
-          max_varmetid: 12
-          temp_in: "{{ states('sensor.garage_temperature') | float(0) }}"
-          rh_in: "{{ states('sensor.garage_humidity') | float(0) }}"
-          abs_in: "{{ states('sensor.garage_absolut_fukt_inne') | float(0) }}"
-          abs_out: "{{ states('sensor.utomhus_absolut_fukt') | float(0) }}"
-          delta_abs: "{{ abs_in - abs_out }}"
-          runtime_ok: "{{ states('counter.garage_varme_tid') | int(0) < max_varmetid }}"
+          t: "{{ states('sensor.garage_temperature') }}"
+          rh: "{{ states('sensor.garage_humidity') }}"
+          ute: "{{ states('sensor.ute') }}"
+          rubrik: >-
+            {{ {'lag_temp': 'Garage - mycket kallt',
+                'hog_fukt': 'Garage - hög luftfuktighet',
+                'avfuktare_torkar_inte': 'Garage - avfuktaren verkar inte torka',
+                'hog_temp': 'Garage - för varmt'}[trigger.id] }}
+          text: >-
+            {{ {'lag_temp': 'Temperaturen är långt under min. Kontrollera avfuktarens värmefunktion och pluggen.',
+                'hog_fukt': 'RH har varit högt i 3 h. Risk för rost och mögel i bilen.',
+                'avfuktare_torkar_inte': 'Pluggen har varit på i 6 h utan att RH sjunkit under gränsen. Töm vattentanken och kontrollera att avfuktaren inte står i standby.',
+                'hog_temp': 'Temperaturen är långt över max fast det är kallt ute. Har pluggen fastnat i läge på?'}[trigger.id] }}
+      - service: "{{ states('input_text.garage_notification_target') }}"
+        data:
+          title: "{{ rubrik }}"
+          message: >-
+            {{ text }}
+            Temp: {{ t }} °C, RH: {{ rh }} %, ute: {{ ute }} °C.
+            Status: {{ states('input_text.garage_klimat_status') }}
 
-      - choose:
-          - conditions:
-              - condition: template
-                value_template: "{{ temp_in < temp_frostskydd }}"
-            sequence:
-              - service: switch.turn_on
-                target:
-                  entity_id: switch.garage_elvarme
-              - condition: state
-                entity_id: timer.garage_min_runtime
-                state: "idle"
-              - service: timer.start
-                target:
-                  entity_id: timer.garage_min_runtime
-
-          - conditions:
-              - condition: template
-                value_template: >
-                  {{ rh_in > rh_aktivering
-                     and delta_abs > delta_abs_aktivering
-                     and temp_in > temp_min_for_fuktvarme
-                     and runtime_ok }}
-            sequence:
-              - service: switch.turn_on
-                target:
-                  entity_id: switch.garage_elvarme
-              - condition: state
-                entity_id: timer.garage_min_runtime
-                state: "idle"
-              - service: timer.start
-                target:
-                  entity_id: timer.garage_min_runtime
-
-          - conditions:
-              - condition: template
-                value_template: >
-                  {{ rh_in < rh_avaktivering
-                     or delta_abs < delta_abs_avaktivering
-                     or not runtime_ok }}
-              - condition: state
-                entity_id: timer.garage_min_runtime
-                state: "idle"
-            sequence:
-              - service: switch.turn_off
-                target:
-                  entity_id: switch.garage_elvarme
-
-  # AUTO: MÖGELVARNING
-  # Skickar notifikation om mögelrisken är högt under längre tid.
   - alias: Garage – mögelvarning
-    description: Varnar när mögelrisken är över 50% i mer än 6 timmar
+    id: garage_mogelvarning
+    description: Varnar när mögelrisken är över 50 % i mer än 6 timmar
     trigger:
       - platform: numeric_state
         entity_id: sensor.garage_mogelrisk
@@ -235,4 +330,4 @@ automation:
             Temp: {{ states('sensor.garage_temperature') }}°C
             RH: {{ states('sensor.garage_humidity') }}%
             Mögelrisk: {{ states('sensor.garage_mogelrisk') }}%
-            Åtgärd: Öka ventilationen eller se över miljön för att sänka fuktigheten.
+            Åtgärd: Kontrollera avfuktaren (vattentank, läge) och att dörren är tät.

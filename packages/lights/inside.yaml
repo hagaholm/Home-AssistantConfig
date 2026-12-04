@@ -176,12 +176,45 @@ automation:
             sequence:
               - service: script.tv_light_look_at_tv
 
+          # Scenen återställs bara vid Hemma: dag- och kvällsskripten sätter
+          # hemstatus till Hemma. Övriga lägen styrs av resolvern.
           - conditions:
               - condition: state
                 entity_id: input_boolean.tv_light_mode
                 state: 'off'
+              - condition: state
+                entity_id: input_select.home_status
+                state: Hemma
             sequence:
               - service: script.inside_apply_current_scene
+
+  ###########################################
+  ### TV-ljusläge av när inte längre Hemma ###
+  ###########################################
+  - alias: TV-ljusläge av när inte Hemma
+    id: '1735604100099'
+    mode: single
+
+    trigger:
+      - platform: state
+        entity_id: input_select.home_status
+        from: Hemma
+        to:
+          - Borta
+          - Sover
+
+    condition:
+      - condition: state
+        entity_id: input_boolean.tv_light_mode
+        state: 'on'
+
+    action:
+      - service: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.tv_light_mode
+
+      # Resolvern byter inte alltid läge här, så släck TV-lamporna uttryckligen.
+      - service: script.tv_light_off
 
   ########################################
   ### Innebelysning resolver (single)  ###

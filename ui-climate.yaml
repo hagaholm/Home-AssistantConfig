@@ -2,9 +2,10 @@
 # UI CLIMATE & VENTILATION (KLIMAT & VENTILATION)
 #######################################################
 # Unified Klimat & Ventilation Subsystem Dashboard
-# 5-Tab Structure:
+# Flikstruktur:
 # 1. Översikt (Overview & Key Metrics)
-# 2. Rum & Zoner (Per-zone & room sensors, physics & energy)
+# 2. En flik per rum/zon: Badrum & Ventilation, Tvättstuga, Vind,
+#    Förråd, Garage, Friggebod, Uterum, Husvagn, Ute
 # 3. Automationer (All ventilation & heating automations)
 # 4. Inställningar & Styrning (Thresholds, setpoints, tuning)
 # 5. Diagnostik & Varför (Diagnostics, why-sensors, local mutes)
@@ -53,34 +54,58 @@ views:
             entity: sensor.badrum_mogelrisk
             name: Badrum
             icon: mdi:mushroom
+            tap_action:
+              action: navigate
+              navigation_path: /lovelace-climate/badrum
           - type: tile
             entity: sensor.tvattstuga_mogelrisk
             name: Tvättstuga
             icon: mdi:mushroom
+            tap_action:
+              action: navigate
+              navigation_path: /lovelace-climate/tvattstuga
           - type: tile
             entity: sensor.vind_mogelrisk
             name: Vind
             icon: mdi:mushroom
+            tap_action:
+              action: navigate
+              navigation_path: /lovelace-climate/vind
           - type: tile
             entity: sensor.forrad_mogelrisk
             name: Förråd
             icon: mdi:mushroom
+            tap_action:
+              action: navigate
+              navigation_path: /lovelace-climate/forrad
           - type: tile
             entity: sensor.friggebod_mogelrisk
             name: Friggebod
             icon: mdi:mushroom
+            tap_action:
+              action: navigate
+              navigation_path: /lovelace-climate/friggebod
           - type: tile
             entity: sensor.garage_mogelrisk
             name: Garage
             icon: mdi:mushroom
+            tap_action:
+              action: navigate
+              navigation_path: /lovelace-climate/garage
           - type: tile
             entity: sensor.husvagn_mogelrisk
             name: Husvagn
             icon: mdi:mushroom
+            tap_action:
+              action: navigate
+              navigation_path: /lovelace-climate/husvagn
           - type: tile
             entity: sensor.uterum_mogelrisk
             name: Uterum
             icon: mdi:mushroom
+            tap_action:
+              action: navigate
+              navigation_path: /lovelace-climate/uterum
 
       - type: heading
         heading: Ventilation och värme
@@ -147,11 +172,11 @@ views:
             icon: mdi:air-filter
 
   #######################################################
-  # TAB 2: RUM & ZONER (ROOMS & ZONES)
+  # TAB 2.1: BADRUM & VENTILATION
   #######################################################
-  - path: zoner
-    title: Rum & Zoner
-    icon: mdi:home-thermometer-outline
+  - path: badrum
+    title: Badrum & Ventilation
+    icon: mdi:shower-head
     badges: []
     cards:
       # --- VENTILATION & BADRUM ---
@@ -236,6 +261,14 @@ views:
             name: Beräknad fukt vid fönster
         hours_to_show: 24
 
+  #######################################################
+  # TAB 2.2: TVÄTTSTUGA
+  #######################################################
+  - path: tvattstuga
+    title: Tvättstuga
+    icon: mdi:washing-machine
+    badges: []
+    cards:
       - type: entities
         title: Tvättstuga – klimat
         entities:
@@ -249,6 +282,23 @@ views:
         name: Tvättstuga
         icon: mdi:mushroom
 
+      - type: history-graph
+        title: Tvättstuga senaste dygnet
+        hours_to_show: 24
+        entities:
+          - entity: sensor.tvattstuga_temperature
+            name: Temperatur
+          - entity: sensor.tvattstuga_humidity
+            name: Luftfuktighet
+
+  #######################################################
+  # TAB 2.3: VIND
+  #######################################################
+  - path: vind
+    title: Vind
+    icon: mdi:home-roof
+    badges: []
+    cards:
       - type: entities
         title: Vind – klimat
         entities:
@@ -262,6 +312,23 @@ views:
         name: Vind
         icon: mdi:mushroom
 
+      - type: history-graph
+        title: Vind senaste dygnet
+        hours_to_show: 24
+        entities:
+          - entity: sensor.vinden_temperature
+            name: Temperatur
+          - entity: sensor.vinden_luftfuktighet
+            name: Luftfuktighet
+
+  #######################################################
+  # TAB 2.4: FÖRRÅD
+  #######################################################
+  - path: forrad
+    title: Förråd
+    icon: mdi:package-variant-closed
+    badges: []
+    cards:
       # --- FÖRRÅD ---
       - type: heading
         heading: 📦 Förråd (färgförråd, frostfritt och torrt)
@@ -340,6 +407,77 @@ views:
           - entity: switch.forrad_elvarme
             name: Elvärme
 
+  #######################################################
+  # TAB 2.5: GARAGE
+  #######################################################
+  - path: garage
+    title: Garage
+    icon: mdi:garage
+    badges: []
+    cards:
+      # --- GARAGE ---
+      - type: heading
+        heading: 🚗 Garage (vinterförvaring, torrt och jämnt)
+
+      - type: entities
+        title: Garage Drift & Miljö
+        state_color: true
+        entities:
+          - entity: input_boolean.garage_varme_auto
+            name: Automatik
+          - entity: input_text.garage_klimat_status
+            name: Status
+          - entity: switch.garage_avfuktare
+            name: Avfuktare (plugg)
+          - entity: sensor.garage_temperature
+            name: Temperatur inne
+          - entity: sensor.garage_humidity
+            name: Luftfuktighet inne
+          - entity: sensor.garage_daggpunkt
+            name: Daggpunkt
+          - entity: sensor.garage_kondensmarginal
+            name: Kondensmarginal (temp − daggpunkt)
+          - entity: sensor.garage_absolut_fukt_inne
+            name: Absolut fukt inne
+          - entity: sensor.garage_mogelrisk
+            name: Mögelrisk
+          - entity: sensor.garage_drifttid_idag
+            name: Drifttid idag
+
+      - type: entities
+        title: Garage Energi
+        state_color: true
+        entities:
+          - entity: sensor.garage_energi_idag
+            name: Energi idag
+          - entity: sensor.garage_kostnad_idag
+            name: Kostnad idag
+          - entity: sensor.garage_energi_denna_manad
+            name: Energi denna månad
+          - entity: sensor.garage_kostnad_denna_manad
+            name: Kostnad denna månad
+
+      - type: history-graph
+        title: Garage senaste dygnet
+        hours_to_show: 24
+        entities:
+          - entity: sensor.garage_temperature
+            name: Temperatur
+          - entity: sensor.garage_daggpunkt
+            name: Daggpunkt
+          - entity: sensor.garage_humidity
+            name: RH
+          - entity: switch.garage_avfuktare
+            name: Avfuktare
+
+  #######################################################
+  # TAB 2.6: FRIGGEBOD
+  #######################################################
+  - path: friggebod
+    title: Friggebod
+    icon: mdi:home-outline
+    badges: []
+    cards:
       # --- FRIGGEBOD ---
       - type: heading
         heading: 🏡 Friggebod (Smart Fukt- & Värmestyrning)
@@ -399,87 +537,98 @@ views:
           - entity: sensor.friggebod_temperaturfall_per_timme
             name: Temperaturfall (°C/h)
 
-      # --- GARAGE ---
-      - type: heading
-        heading: 🚗 Garage (vinterförvaring, torrt och jämnt)
-
+  #######################################################
+  # TAB 2.7: UTERUM
+  #######################################################
+  - path: uterum
+    title: Uterum
+    icon: mdi:sofa-outline
+    badges: []
+    cards:
       - type: entities
-        title: Garage Drift & Miljö
-        state_color: true
-        entities:
-          - entity: input_boolean.garage_varme_auto
-            name: Automatik
-          - entity: input_text.garage_klimat_status
-            name: Status
-          - entity: switch.garage_avfuktare
-            name: Avfuktare (plugg)
-          - entity: sensor.garage_temperature
-            name: Temperatur inne
-          - entity: sensor.garage_humidity
-            name: Luftfuktighet inne
-          - entity: sensor.garage_daggpunkt
-            name: Daggpunkt
-          - entity: sensor.garage_kondensmarginal
-            name: Kondensmarginal (temp − daggpunkt)
-          - entity: sensor.garage_absolut_fukt_inne
-            name: Absolut fukt inne
-          - entity: sensor.garage_mogelrisk
-            name: Mögelrisk
-          - entity: sensor.garage_drifttid_idag
-            name: Drifttid idag
-
-      - type: entities
-        title: Garage Energi
-        state_color: true
-        entities:
-          - entity: sensor.garage_energi_idag
-            name: Energi idag
-          - entity: sensor.garage_kostnad_idag
-            name: Kostnad idag
-          - entity: sensor.garage_energi_denna_manad
-            name: Energi denna månad
-          - entity: sensor.garage_kostnad_denna_manad
-            name: Kostnad denna månad
-
-      - type: history-graph
-        title: Garage senaste dygnet
-        hours_to_show: 24
-        entities:
-          - entity: sensor.garage_temperature
-            name: Temperatur
-          - entity: sensor.garage_daggpunkt
-            name: Daggpunkt
-          - entity: sensor.garage_humidity
-            name: RH
-          - entity: switch.garage_avfuktare
-            name: Avfuktare
-
-      # --- ÖVRIGA ZONER ---
-      - type: heading
-        heading: 🏠 Uterum, Husvagn & Ute
-
-      - type: entities
-        title: Ytterzoner Sensorer & Mögelrisk
+        title: Uterum – klimat
         state_color: true
         entities:
           - entity: sensor.uterum_temperatur
-            name: Uterum temperatur
+            name: Temperatur
           - entity: sensor.uterum_luftfuktighet
-            name: Uterum luftfuktighet
-          - entity: sensor.uterum_mogelrisk
-            name: Uterum mögelrisk
+            name: Luftfuktighet
+
+      - type: tile
+        entity: sensor.uterum_mogelrisk
+        name: Mögelrisk
+        icon: mdi:mushroom
+
+      - type: history-graph
+        title: Uterum senaste dygnet
+        hours_to_show: 24
+        entities:
+          - entity: sensor.uterum_temperatur
+            name: Temperatur
+          - entity: sensor.uterum_luftfuktighet
+            name: Luftfuktighet
+
+  #######################################################
+  # TAB 2.8: HUSVAGN
+  #######################################################
+  - path: husvagn
+    title: Husvagn
+    icon: mdi:caravan
+    badges: []
+    cards:
+      - type: entities
+        title: Husvagn – klimat
+        state_color: true
+        entities:
           - entity: sensor.husvagn_temperature
-            name: Husvagn temperatur
+            name: Temperatur
           - entity: sensor.husvagn_humidity
-            name: Husvagn luftfuktighet
-          - entity: sensor.husvagn_mogelrisk
-            name: Husvagn mögelrisk
+            name: Luftfuktighet
+
+      - type: tile
+        entity: sensor.husvagn_mogelrisk
+        name: Mögelrisk
+        icon: mdi:mushroom
+
+      - type: history-graph
+        title: Husvagn senaste dygnet
+        hours_to_show: 24
+        entities:
+          - entity: sensor.husvagn_temperature
+            name: Temperatur
+          - entity: sensor.husvagn_humidity
+            name: Luftfuktighet
+
+  #######################################################
+  # TAB 2.9: UTE
+  #######################################################
+  - path: ute
+    title: Ute
+    icon: mdi:weather-partly-cloudy
+    badges: []
+    cards:
+      - type: entities
+        title: Ute – klimat
+        state_color: true
+        entities:
           - entity: sensor.ute
-            name: Ute temperatur
+            name: Temperatur
           - entity: sensor.ute_friggebod_humidity
-            name: Ute luftfuktighet
-          - entity: sensor.ute_mogelrisk
-            name: Ute mögelrisk
+            name: Luftfuktighet
+
+      - type: tile
+        entity: sensor.ute_mogelrisk
+        name: Mögelrisk
+        icon: mdi:mushroom
+
+      - type: history-graph
+        title: Ute senaste dygnet
+        hours_to_show: 24
+        entities:
+          - entity: sensor.ute
+            name: Temperatur
+          - entity: sensor.ute_friggebod_humidity
+            name: Luftfuktighet
 
   #######################################################
   # TAB 3: AUTOMATIONER (AUTOMATIONS)

@@ -693,6 +693,8 @@ template:
               Väntar 60 sekunder efter hemstatus Borta
             {% elif states('input_select.light_uterum') == 'Tänd' %}
               De två andra lamporna är tända => behåll läget Tänd
+            {% elif is_state('input_boolean.christmas_light', 'on') %}
+              Julbelysning => fönsterlampan är bara tänd tillsammans med de två andra lamporna
             {% elif lux is number and lux < lux_200 %}
               Utomhusljus under {{ lux_200 }} lux => fönsterlampan tänds
             {% elif lux is number and lux > lux_200 %}
@@ -703,7 +705,7 @@ template:
               Ljussensorn saknar värde => behåll fönsterlampans läge
             {% endif %}
           why_not: >-
-            Fönsterlampan styrs av utomhusljus (på under {{ states('input_number.ljusstyrka_200') }} lux), godnatt och frånvarotid 08:00-22:00. Temperaturstyrningen gäller bara de två andra uterumslamporna.
+            Fönsterlampan styrs av utomhusljus (på under {{ states('input_number.ljusstyrka_200') }} lux), godnatt och frånvarotid 08:00-22:00. Temperaturstyrningen gäller bara de två andra uterumslamporna. Vid julbelysning följer fönsterlampan i stället de två andra lamporna.
 
       # -----------------
       # SPABAD (light_outside)

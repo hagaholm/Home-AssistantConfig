@@ -68,6 +68,8 @@ automation:
 # - Vid hemstatus Borta följer fönsterlampan inomhuslogikens 60 sekunders fördröjning
 #   och är bara tillåten mellan 08:00 och 22:00.
 # - Godnatt släcker fönsterlampan direkt.
+# - Julbelysning (input_boolean.christmas_light på): reglerna ovan för fönsterlampan
+#   gäller inte. Den är tänd i läget "Tänd" och annars släckt.
 # TÄND:
 # - Mellan 12:00-21:45
 # - När ljus <150 lux OCH temp >18°C OCH hemma
@@ -103,6 +105,9 @@ automation:
 
       - platform: state
         entity_id: input_select.home_status
+
+      - platform: state
+        entity_id: input_boolean.christmas_light
 
       - platform: state
         entity_id: input_select.home_status
@@ -252,7 +257,7 @@ automation:
           actual_option: >-
             {% if room_lights_on | bool %}
               Tänd
-            {% elif window_on | bool %}
+            {% elif window_on | bool and not is_state('input_boolean.christmas_light', 'on') %}
               Fönsterbelysning
             {% else %}
               Släckt

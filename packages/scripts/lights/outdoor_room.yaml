@@ -15,6 +15,7 @@ script:
           lux_200: "{{ states('input_number.ljusstyrka_200') | float(200) }}"
           temp: "{{ states('sensor.uterum_temperatur') | float(none) }}"
           current_option: "{{ states('input_select.light_uterum') }}"
+          christmas_on: "{{ is_state('input_boolean.christmas_light', 'on') }}"
           away_long_enough: >-
             {% from 'home_status.jinja' import borta_long_enough %}
             {{ (borta_long_enough(60) | trim) == 'True' }}
@@ -47,8 +48,11 @@ script:
               {{ current_option == 'Tänd' }}
             {% endif %}
 
+          # Vid julbelysning har fönsterlampan inga egna regler, den följer bara läget Tänd.
           window_should_be_on: >-
-            {% if home_status == 'Sover' %}
+            {% if christmas_on | bool %}
+              False
+            {% elif home_status == 'Sover' %}
               False
             {% elif home_status == 'Borta' and not (is_time_08_22 | bool) %}
               False

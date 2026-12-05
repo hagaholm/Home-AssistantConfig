@@ -38,6 +38,8 @@ script:
               Natt
             {% elif is_dark %}
               Morgon/Kväll
+            {% elif current_option == 'Person upptäckt' and not person_any %}
+              Morgon/Kväll
             {% else %}
               {{ current_option }}
             {% endif %}

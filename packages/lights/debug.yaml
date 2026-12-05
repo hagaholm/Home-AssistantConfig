@@ -817,6 +817,7 @@ template:
           {% set lux_60 = states('input_number.ljusstyrka_60') | float(60) %}
           {% set person_any = is_state('binary_sensor.cam10_person_occupancy', 'on')
             or is_state('binary_sensor.cam8_person_occupancy', 'on')
+            or is_state('binary_sensor.cam9_person_occupancy', 'on')
           %}
           {% set is_bright = lux is number and lux > lux_60 %}
           {% set is_dark = lux is number and lux < lux_40 %}
@@ -828,6 +829,8 @@ template:
           {% elif home_status == 'Sover' and is_not_too_bright %}
             Natt
           {% elif is_dark %}
+            Morgon/Kväll
+          {% elif states('input_select.facade_lights') == 'Person upptäckt' and not person_any %}
             Morgon/Kväll
           {% else %}
             {{ states('input_select.facade_lights') | trim }}
@@ -857,6 +860,7 @@ template:
           person_any: >-
             {{ is_state('binary_sensor.cam10_person_occupancy', 'on')
               or is_state('binary_sensor.cam8_person_occupancy', 'on')
+              or is_state('binary_sensor.cam9_person_occupancy', 'on')
             }}
           is_bright: >-
             {% set lux = states('sensor.ljusstyrka') | float(none) %}
@@ -873,6 +877,7 @@ template:
             {% set lux_60 = states('input_number.ljusstyrka_60') | float(60) %}
             {% set person_any = is_state('binary_sensor.cam10_person_occupancy', 'on')
               or is_state('binary_sensor.cam8_person_occupancy', 'on')
+              or is_state('binary_sensor.cam9_person_occupancy', 'on')
             %}
             {% set is_bright = lux is number and lux > lux_60 %}
             {% set is_dark = lux is number and lux < lux_40 %}
@@ -885,6 +890,8 @@ template:
               Sover + ej för ljust => Natt
             {% elif is_dark %}
               Mörkt (lux<40) => Morgon/Kväll
+            {% elif states('input_select.facade_lights') == 'Person upptäckt' and not person_any %}
+              Ingen person längre => Morgon/Kväll
             {% else %}
               Behåll nuvarande
             {% endif %}
@@ -896,6 +903,7 @@ template:
             {% set lux_60 = states('input_number.ljusstyrka_60') | float(60) %}
             {% set person_any = is_state('binary_sensor.cam10_person_occupancy', 'on')
               or is_state('binary_sensor.cam8_person_occupancy', 'on')
+              or is_state('binary_sensor.cam9_person_occupancy', 'on')
             %}
             {% set is_bright = lux is number and lux > lux_60 %}
             {% set is_dark = lux is number and lux < lux_40 %}
@@ -905,7 +913,7 @@ template:
               'Släckt: ' ~ ('VALD' if desired == 'Släckt' else 'Tvingas endast vid för ljust (lux>60)'),
               'Person upptäckt: ' ~ ('VALD' if desired == 'Person upptäckt' else ('Kräver person_any + lux<60' ~ ('' if (person_any and is_not_too_bright) else ' (false)'))),
               'Natt: ' ~ ('VALD' if desired == 'Natt' else ('Kräver Sover + lux<60 + ingen person' ~ ('' if (home_status == 'Sover' and is_not_too_bright and not person_any) else ' (false)'))),
-              'Morgon/Kväll: ' ~ ('VALD' if desired == 'Morgon/Kväll' else ('Kräver mörkt (lux<40) + ej Sover + ingen person' ~ ('' if (is_dark and home_status != 'Sover' and not person_any and not is_bright) else ' (false)'))),
+              'Morgon/Kväll: ' ~ ('VALD' if desired == 'Morgon/Kväll' else ('Kräver mörkt (lux<40), eller att en person just försvunnit, + ej Sover' ~ ('' if (is_dark and home_status != 'Sover' and not person_any and not is_bright) else ' (false)'))),
             ] %}
 
             {% if is_bright %}

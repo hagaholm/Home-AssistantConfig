@@ -19,7 +19,8 @@ template:
             'input_boolean.low_temp_franluft',
             'input_boolean.high_temp_franluft',
             'input_boolean.low_temp_tilluft',
-            'input_boolean.high_temp_tilluft'
+            'input_boolean.high_temp_tilluft',
+            'binary_sensor.ventilation_luftkvalitet_avvikelse'
           ] %}
           {% if relay in ['unknown', 'unavailable'] %}Data saknas
           {% elif flags | select('is_state', 'on') | list | count > 0 %}Varning
@@ -33,7 +34,8 @@ template:
               'input_boolean.low_temp_franluft',
               'input_boolean.high_temp_franluft',
               'input_boolean.low_temp_tilluft',
-              'input_boolean.high_temp_tilluft'
+              'input_boolean.high_temp_tilluft',
+              'binary_sensor.ventilation_luftkvalitet_avvikelse'
             ] %}
             {% set active = flags | select('is_state', 'on') | list %}
             {% if relay in ['unknown', 'unavailable'] %}FTX-reläet är inte tillgängligt
@@ -67,7 +69,11 @@ template:
               'input_boolean.low_temp_franluft',
               'input_boolean.high_temp_franluft',
               'input_boolean.low_temp_tilluft',
-              'input_boolean.high_temp_tilluft'
+              'input_boolean.high_temp_tilluft',
+              'binary_sensor.ventilation_luftkvalitet_avvikelse'
             ] %}
             {{ flags | select('is_state', 'on') | list | join(', ') }}
+          exhaust_temperature: "{{ states('sensor.ventilation_utgaende_temperatur') }}"
+          exhaust_humidity: "{{ states('sensor.ventilation_utgaende_luftfuktighet') }}"
+          air_quality: "{{ states('sensor.ventilation_luftkvalitet') }}"
           alarm_active: "{{ is_state('input_boolean.alarm_ventilation', 'on') }}"

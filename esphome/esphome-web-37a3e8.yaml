@@ -1,6 +1,9 @@
 esphome:
   name: esphome-web-37a3e8
-  friendly_name: ESPHome Web 37a3e8
+  # Sitter i fläktaggregatets utgående luft före värmeväxlaren (frånluft),
+  # flyttad från badrummet 2026-12-05.
+  # "name" ändras inte, då byter enheten nätverksnamn.
+  friendly_name: Ventilation utgående ESP
   min_version: 2025.11.0
   name_add_mac_suffix: false
 
@@ -32,6 +35,11 @@ i2c:
   frequency: 100kHz
 
 sensor:
+  # Aggregatets plåt dämpar WiFi - bevaka signalen
+  - platform: wifi_signal
+    name: "WiFi signal"
+    update_interval: 60s
+
   - platform: bme680
     temperature:
       name: "Temperatur"

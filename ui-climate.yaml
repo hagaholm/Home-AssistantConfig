@@ -167,9 +167,17 @@ views:
             name: Hall
             icon: mdi:thermometer
           - type: tile
-            entity: sensor.esphome_web_37a3e8_bme680_iaq_classification
-            name: Luftkvalitet
-            icon: mdi:air-filter
+            entity: sensor.ventilation_luftkvalitet
+            name: Luftkvalitet (% av normalt)
+            tap_action:
+              action: navigate
+              navigation_path: /lovelace-climate/badrum
+          - type: tile
+            entity: sensor.ventilation_fukttillskott
+            name: Fukttillskott ventilation
+            tap_action:
+              action: navigate
+              navigation_path: /lovelace-climate/badrum
 
   #######################################################
   # TAB 2.1: BADRUM & VENTILATION
@@ -208,20 +216,6 @@ views:
         icon: mdi:mushroom
 
       - type: grid
-        columns: 3
-        square: false
-        cards:
-          - type: tile
-            entity: sensor.esphome_web_37a3e8_temperatur
-            name: Temperatur (ESPHome)
-          - type: tile
-            entity: sensor.esphome_web_37a3e8_luftfuktighet
-            name: Luftfuktighet (ESPHome)
-          - type: tile
-            entity: sensor.esphome_web_37a3e8_bme680_iaq_classification
-            name: Luftkvalitet
-
-      - type: grid
         columns: 2
         square: false
         cards:
@@ -249,8 +243,6 @@ views:
       - type: history-graph
         title: Ventilation & Badrumsfukt (24h)
         entities:
-          - entity: sensor.esphome_web_37a3e8_luftfuktighet
-            name: Fukt ESPHome
           - entity: switch.ventilationsaggregat
             name: Aggregat På/Av
           - entity: switch.shelly1_c45bbe77099d
@@ -260,6 +252,85 @@ views:
           - entity: sensor.fukt_badrumsfonster
             name: Beräknad fukt vid fönster
         hours_to_show: 24
+
+      # --- UTGÅENDE LUFT (BME680 I AGGREGATET) ---
+      - type: heading
+        heading: 💨 Utgående luft före värmeväxlaren
+
+      - type: grid
+        columns: 2
+        square: false
+        cards:
+          - type: tile
+            entity: sensor.ventilation_utgaende_temperatur
+            name: Temperatur
+          - type: tile
+            entity: sensor.ventilation_utgaende_luftfuktighet
+            name: Luftfuktighet
+          - type: tile
+            entity: sensor.ventilation_utgaende_absolut_fukt
+            name: Absolut fukt
+          - type: tile
+            entity: sensor.ventilation_fukttillskott
+            name: Fukttillskott
+          - type: tile
+            entity: sensor.ventilation_luftkvalitet
+            name: Luftkvalitet (% av normalt)
+          - type: tile
+            entity: binary_sensor.ventilation_luftkvalitet_avvikelse
+            name: Avvikande luftkvalitet
+
+      - type: history-graph
+        title: Luftkvalitet (48h, 100 % = normalt)
+        hours_to_show: 48
+        entities:
+          - entity: sensor.ventilation_luftkvalitet
+            name: Luftkvalitet
+          - entity: binary_sensor.ventilation_luftkvalitet_avvikelse
+            name: Avvikelse
+          - entity: switch.shelly1_c45bbe77099d
+            name: Forcerad drift
+
+      - type: statistics-graph
+        title: Luftkvalitet över tid (30 dagar)
+        days_to_show: 30
+        period: day
+        stat_types:
+          - mean
+          - min
+        entities:
+          - entity: sensor.ventilation_luftkvalitet
+            name: Luftkvalitet
+
+      - type: statistics-graph
+        title: Luftvärde, absolut nivå (30 dagar, högre = renare)
+        days_to_show: 30
+        period: day
+        stat_types:
+          - mean
+        entities:
+          - entity: sensor.ventilation_luftvarde_momentant
+            name: Luftvärde
+
+      - type: history-graph
+        title: Temperatur före värmeväxlaren (24h)
+        hours_to_show: 24
+        entities:
+          - entity: sensor.ventilation_utgaende_temperatur
+            name: Utgående (BME680)
+          - entity: sensor.franluft
+            name: Frånluft (1-wire)
+
+      - type: history-graph
+        title: Fukt i utgående luft (24h)
+        hours_to_show: 24
+        entities:
+          - entity: sensor.ventilation_utgaende_luftfuktighet
+            name: RH utgående
+          - entity: sensor.ventilation_fukttillskott
+            name: Fukttillskott
+          - entity: switch.shelly1_c45bbe77099d
+            name: Forcerad drift
 
   #######################################################
   # TAB 2.2: TVÄTTSTUGA
@@ -480,18 +551,26 @@ views:
     cards:
       # --- FRIGGEBOD ---
       - type: heading
-        heading: 🏡 Friggebod (Smart Fukt- & Värmestyrning)
+        heading: 🏡 Friggebod (dynor och madrasser, torrt och svalt)
 
       - type: entities
         title: Friggebod Drift & Miljö
         state_color: true
         entities:
+          - entity: input_boolean.friggebod_varme_auto
+            name: Automatik
+          - entity: input_text.friggebod_klimat_status
+            name: Status
           - entity: switch.friggebod_elvarme
             name: Elvärme switch
           - entity: sensor.friggebod_temperatur
             name: Temperatur inne
           - entity: sensor.friggebod_luftfuktighet
             name: Luftfuktighet inne
+          - entity: sensor.friggebod_daggpunkt
+            name: Daggpunkt
+          - entity: sensor.friggebod_temp_for_mal_rh
+            name: Temp som krävs för mål-RH
           - entity: sensor.friggebod_absolut_fukt_inne
             name: Absolut fukt inne
           - entity: sensor.friggebod_mogelrisk
@@ -530,12 +609,29 @@ views:
             name: Energi idag
           - entity: sensor.friggebod_kostnad_idag
             name: Kostnad idag
+          - entity: sensor.friggebod_energi_denna_manad
+            name: Energi denna månad
+          - entity: sensor.friggebod_kostnad_denna_manad
+            name: Kostnad denna månad
           - entity: sensor.friggebod_varmebehov_per_grad
             name: Värmebehov per °C (W/°C)
           - entity: sensor.friggebod_uppskattat_u_varde
             name: Uppskattat U-värde (W/m²K)
           - entity: sensor.friggebod_temperaturfall_per_timme
             name: Temperaturfall (°C/h)
+
+      - type: history-graph
+        title: Friggebod senaste dygnet
+        hours_to_show: 24
+        entities:
+          - entity: sensor.friggebod_temperatur
+            name: Temperatur
+          - entity: sensor.friggebod_daggpunkt
+            name: Daggpunkt
+          - entity: sensor.friggebod_luftfuktighet
+            name: RH
+          - entity: switch.friggebod_elvarme
+            name: Elvärme
 
   #######################################################
   # TAB 2.7: UTERUM
@@ -699,12 +795,10 @@ views:
             name: Garage klimatlarm
           - entity: automation.garage_mogelvarning
             name: Garage mögelvarning
-          - entity: automation.friggebod_komplett_smart_varmestyrning
-            name: Friggebod smart värmestyrning
-          - entity: automation.friggebod_rakna_varmetid
-            name: Friggebod räkna värmetid
-          - entity: automation.friggebod_reset_varmetid
-            name: Friggebod reset värmetid
+          - entity: automation.friggebod_klimatstyrning
+            name: Friggebod klimatstyrning
+          - entity: automation.friggebod_klimatlarm
+            name: Friggebod klimatlarm
           - entity: automation.friggebod_mogelvarning
             name: Friggebod mögelvarning
 
@@ -720,12 +814,12 @@ views:
             name: Ventilationslarm aktivering
           - entity: automation.badrumsfonster_hog_fukt_larm
             name: Badrumsfönster hög fukt larm
+          - entity: automation.ventilation_luftkvalitet_larm
+            name: Larm avvikande luftkvalitet
           - entity: automation.frys_temperaturlarm
             name: Frys temperaturlarm
           - entity: automation.kyl_temperaturlarm
             name: Kyl temperaturlarm
-          - entity: automation.friggebod_temperaturlarm
-            name: Friggebod temperaturlarm
           - entity: automation.uterum_temperaturlarm
             name: Uterum temperaturlarm
           - entity: automation.varmepump_temperaturlarm
@@ -774,6 +868,14 @@ views:
           - entity: input_number.ventilation_sensor_fresh_seconds
             name: Sensor-färskhet gräns (sekunder)
 
+      - type: entities
+        title: Larm luftkvalitet
+        entities:
+          - entity: input_number.ventilation_luft_avvikelse_sigma
+            name: Avvikelse (standardavvikelser)
+          - entity: input_number.ventilation_luft_avvikelse_procent
+            name: Minsta försämring
+
       - type: heading
         heading: 📦 Förråd & 🏡 Friggebod Parametrar
 
@@ -792,7 +894,7 @@ views:
           - entity: input_number.forrad_element_effekt
             name: Elementeffekt (Watt)
           - entity: input_number.forrad_elpris
-            name: Elpris förråd/garage (SEK/kWh)
+            name: Elpris förråd/garage/friggebod (SEK/kWh)
           - entity: input_text.forrad_notification_target
             name: Notifikation målenhet
 
@@ -814,13 +916,19 @@ views:
             name: Notifikation målenhet
 
       - type: entities
-        title: Friggebod Värme- & Elprisinställningar
+        title: Friggebod Klimatgränser
         state_color: true
         entities:
+          - entity: input_number.friggebod_min_temp
+            name: Min temperatur (frostskydd)
+          - entity: input_number.friggebod_max_temp
+            name: Max temperatur
+          - entity: input_number.friggebod_rh_till
+            name: RH starta över
+          - entity: input_number.friggebod_rh_fran
+            name: RH stoppa under
           - entity: input_number.friggebod_element_effekt
             name: Elementeffekt (Watt)
-          - entity: input_number.friggebod_elpris
-            name: Elpris (SEK/kWh)
           - entity: input_text.friggebod_notification_target
             name: Notifikation målenhet
 
@@ -855,6 +963,18 @@ views:
 
           **Forceringsorsak:** {{ state_attr('sensor.diagnostics_ventilation', 'force_reason') }}
 
+      - type: markdown
+        title: Luftkvalitet
+        content: >-
+          **Nu:** {{ states('sensor.ventilation_luftkvalitet') }} % av normalt
+          ({{ state_attr('sensor.ventilation_luftkvalitet', 'bedomning') or 'Samlar data' }})
+
+          **Avvikelse:** {{ state_attr('sensor.ventilation_luftkvalitet', 'avvikelse_sigma') }} standardavvikelser,
+          larm vid -{{ states('input_number.ventilation_luft_avvikelse_sigma') }} och minst
+          {{ states('input_number.ventilation_luft_avvikelse_procent') }} % försämring i 15 min
+
+          **Historik för normalvärdet:** {{ (state_attr('sensor.ventilation_luftvarde_normalt', 'age_coverage_ratio') | float(0) * 100) | round }} % av 7 dygn (minst 30 % krävs)
+
       - type: heading
         heading: 🔎 Zon-för-Zon Diagnostik (Varför?)
 
@@ -880,6 +1000,8 @@ views:
 
           **Mögelrisk:** {{ state_attr('sensor.diagnostics_climate_friggebod', 'mold_risk') }}%
 
+          **Styrning:** {{ state_attr('sensor.diagnostics_climate_friggebod', 'control_status') }}
+
       - type: markdown
         title: Garage, Uterum, Husvagn & Ute
         content: >-
@@ -890,6 +1012,36 @@ views:
           **Husvagn:** {{ states('sensor.diagnostics_climate_husvagn') }} ({{ state_attr('sensor.diagnostics_climate_husvagn', 'reason') }})
 
           **Ute:** {{ states('sensor.diagnostics_climate_ute') }} ({{ state_attr('sensor.diagnostics_climate_ute', 'reason') }})
+
+      - type: heading
+        heading: 📡 Avläsning saknas
+
+      - type: entities
+        title: Larmflaggor för givare utan avläsning
+        state_color: true
+        entities:
+          - entity: input_boolean.forrad_reading_missing_alarm
+            name: Förråd
+          - entity: input_boolean.friggebod_reading_missing_alarm
+            name: Friggebod
+          - entity: input_boolean.garage_reading_missing_alarm
+            name: Garage
+          - entity: input_boolean.badrum_reading_missing_alarm
+            name: Badrum
+          - entity: input_boolean.tvattstuga_reading_missing_alarm
+            name: Tvättstuga
+          - entity: input_boolean.hall_reading_missing_alarm
+            name: Hall
+          - entity: input_boolean.vardagsrum_reading_missing_alarm
+            name: Vardagsrum
+          - entity: input_boolean.varmepump_reading_missing_alarm
+            name: Värmepump
+          - entity: input_boolean.frys_reading_missing_alarm
+            name: Frys
+          - entity: input_boolean.kyl_reading_missing_alarm
+            name: Kyl
+          - entity: input_boolean.ute_friggebod_reading_missing_alarm
+            name: Ute friggebod
 
       - type: heading
         heading: 🔕 Lokala Mute-switchar (Klimatsensorer)

@@ -3,132 +3,203 @@
 #       FRIGGEBOD (STORAGE) CLIMATE PACKAGE        #
 #                                                  #
 ####################################################
-# Styrning av elvärme i friggebod baserat på temperatur och fukt.
-# Systemet skyddar mot frost och hög fuktighet samt räknar värmetid.
+# Friggeboden förvarar dynor och madrasser (textilier). Målet är:
+# - Torrt: RH under ca 68 % så att textilierna inte möglar eller luktar
+#   (mögel kan börja växa vid ihållande RH över ca 70-75 %).
+# - Så sval som möjligt för att hålla nere elkostnaden. Torra textilier
+#   tål kyla, så min 2 °C är bara en marginal mot frost och kondens.
+# - Aldrig onödigt varmt: torkvärmen stannar vid 14 °C.
 #
-# EXTERNA BEROENDEN (sensorer definierade på annat håll):
+# Styrningen görs av den gemensamma blueprinten
+# blueprints/automation/hagaholm/klimatstyrning_plugg.yaml
+# (samma logik som Förråd och Garage). Gränserna justeras med input_number.
+#
+# EXTERNA BEROENDEN:
 # - sensor.friggebod_temperatur (temperatur inne, °C)
 # - sensor.friggebod_luftfuktighet (relativ fukt inne, %)
 # - sensor.ute (utomhustemperatur, °C)
-# - sensor.ute_friggebod_humidity (relativ fukt ute, %)
-# - switch.friggebod_elvarme (main power switch för elvärme)
-# - notify.* (notification service, se input_text.friggebod_notification_target)
+# - switch.friggebod_elvarme (smartplugg för elementet)
+# - input_number.forrad_elpris (gemensamt elpris, definierat i forrad.yaml)
+# - custom_templates/absolute_humidity.jinja, custom_templates/dew_point.jinja
 #
-# Funktioner:
-# - Frostskydd vid låg temperatur
-# - Fuktdriven värmestyrning
-# - Mögelriskberäkning (absolut fukt + relativ fukt)
-# - Automatisk värmetidsräkning per dag
-# - Daglig begränsning av värmekörning
-# - Mögelvarning vid högt värde
-
+# TIPS: Ställ elementets egen termostat på max så att pluggen styr.
+# Ställ dynor och madrasser en bit från golv och ytterväggar så att luften
+# kommer åt; där är det kallast och fuktigast.
 ####################################################
 
 ############################################
-# NOTIFIKATION-KONFIGURATION
+# INSTÄLLNINGAR
 ############################################
-# Ändra denna till din notification service (notify.email, notify.ntfy, etc.)
+input_boolean:
+  friggebod_varme_auto:
+    name: Friggebod värme automatik
+    icon: mdi:radiator
+
+input_number:
+  friggebod_min_temp:
+    name: Friggebod min temperatur
+    min: 0
+    max: 12
+    step: 0.5
+    unit_of_measurement: "°C"
+    icon: mdi:snowflake-thermometer
+    mode: box
+    initial: 2
+
+  friggebod_max_temp:
+    name: Friggebod max temperatur
+    min: 5
+    max: 25
+    step: 0.5
+    unit_of_measurement: "°C"
+    icon: mdi:thermometer-high
+    mode: box
+    initial: 14
+
+  friggebod_rh_till:
+    name: Friggebod RH starta över
+    min: 40
+    max: 90
+    step: 1
+    unit_of_measurement: "%"
+    icon: mdi:water-percent-alert
+    mode: box
+    initial: 68
+
+  friggebod_rh_fran:
+    name: Friggebod RH stoppa under
+    min: 35
+    max: 85
+    step: 1
+    unit_of_measurement: "%"
+    icon: mdi:water-percent
+    mode: box
+    initial: 62
+
+  friggebod_element_effekt:
+    name: Friggebod elementeffekt
+    min: 0
+    max: 2000
+    step: 50
+    unit_of_measurement: "W"
+    icon: mdi:lightning-bolt
+    mode: box
+    initial: 750
+
 input_text:
   friggebod_notification_target:
     name: Friggebod notifikation-target
     initial: "notify.mobile_app_sm_a528b"
     icon: mdi:bell
 
-############################################
-# FRIGGEBOD – SMART FUKT & VÄRMESTYRNING
-############################################
+  friggebod_klimat_status:
+    name: Friggebod klimatstatus
+    max: 255
+    icon: mdi:information-outline
 
 ############################################
 # TEMPLATE SENSORER
 ############################################
-# Beräknar absolut fukt och mögelrisk baserat på temperatur och relativ fuktighet.
-# Formler:
-# - Absolut fukt: Magnus-Tetens formel för mättnadstryck + idealgas-approximation
-# - Mögelrisk: Linjär funktion baserad på RH över tröskelvärde
-
 template:
   - sensor:
-      # Beräknar absolut fukt inne i friggeboden (g/m³)
-      # FORMEL: Magnus-Tetens approximation (gäller -40 till +60°C)
-      # - Mättnadstryck: es = 6.112 * e^((17.67*T)/(T+243.5))
-      # - Absolut fukt: AH = es * RH * 2.1674 / (273.15 + T)
-      # ANVÄNDNING: Jämför inne vs ute för fuktstyrning
+      # Absolut fukt inne (g/m³)
       - name: "Friggebod absolut fukt inne"
         unit_of_measurement: "g/m³"
         state_class: "measurement"
         icon: mdi:water
         availability: >
-          {{ states('sensor.friggebod_temperatur') not in ['unknown', 'unavailable', '']
-             and states('sensor.friggebod_luftfuktighet') not in ['unknown', 'unavailable', ''] }}
+          {{ states('sensor.friggebod_temperatur') | is_number
+             and states('sensor.friggebod_luftfuktighet') | is_number }}
         state: >
           {% from 'absolute_humidity.jinja' import absolute_humidity %}
-          {% set T = states('sensor.friggebod_temperatur') | float(none) %}
-          {% set RH = states('sensor.friggebod_luftfuktighet') | float(none) %}
-          {{ absolute_humidity(T, RH) }}
+          {{ absolute_humidity(states('sensor.friggebod_temperatur') | float,
+                               states('sensor.friggebod_luftfuktighet') | float) }}
+
+      # Daggpunkt inne (°C) - ytor kallare än detta blir våta
+      - name: "Friggebod daggpunkt"
+        unique_id: friggebod_daggpunkt
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        icon: mdi:water-thermometer
+        availability: >
+          {{ states('sensor.friggebod_temperatur') | is_number
+             and states('sensor.friggebod_luftfuktighet') | float(0) > 0 }}
+        state: >
+          {% from 'dew_point.jinja' import dew_point %}
+          {{ dew_point(states('sensor.friggebod_temperatur') | float,
+                       states('sensor.friggebod_luftfuktighet') | float) }}
+
+      # Temperatur som krävs för att nå "RH stoppa under" med nuvarande fukt.
+      # Visar hur varmt styrningen behöver värma för att torka.
+      - name: "Friggebod temp för mål-RH"
+        unique_id: friggebod_temp_for_mal_rh
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        icon: mdi:thermometer-water
+        availability: >
+          {{ states('sensor.friggebod_temperatur') | is_number
+             and states('sensor.friggebod_luftfuktighet') | float(0) > 0 }}
+        state: >
+          {% from 'dew_point.jinja' import temp_for_rh %}
+          {{ temp_for_rh(states('sensor.friggebod_temperatur') | float,
+                         states('sensor.friggebod_luftfuktighet') | float,
+                         states('input_number.friggebod_rh_fran') | float(62)) }}
 
       - name: "Friggebod mögelrisk"
         unit_of_measurement: "%"
         device_class: "humidity"
         icon: mdi:mushroom
         availability: >
-          {{ states('sensor.friggebod_temperatur') not in ['unknown', 'unavailable', '']
-             and states('sensor.friggebod_luftfuktighet') not in ['unknown', 'unavailable', ''] }}
+          {{ states('sensor.friggebod_temperatur') | is_number
+             and states('sensor.friggebod_luftfuktighet') | is_number }}
         state: >
           {% set T = states('sensor.friggebod_temperatur') | float(0) %}
           {% set RH = states('sensor.friggebod_luftfuktighet') | float(0) %}
-
           {% if T <= 0 %}
             0
           {% else %}
-            {# 1. Beräkna dynamisk fukt-tröskel baserat på temperatur #}
-            {% set troskel = 85 - (T * 0.5) %}
-            
-            {# 2. Håll tröskeln inom rimliga gränser (75% till 95%) #}
-            {% if troskel < 75 %} {% set troskel = 75 %} {% endif %}
-            {% if troskel > 95 %} {% set troskel = 95 %} {% endif %}
-            
-            {# 3. Beräkna risken från 0 till 100% #}
+            {# Dynamisk fukttröskel: lägre tröskel vid högre temperatur, 75-95 % #}
+            {% set troskel = [[85 - (T * 0.5), 75] | max, 95] | min %}
             {% if RH <= troskel %}
               0
             {% else %}
-              {% set risk = ((RH - troskel) / (100 - troskel)) * 100 %}
-              {{ [ [risk, 0]|max, 100 ]|min | round(0) }}
+              {{ [[((RH - troskel) / (100 - troskel)) * 100, 0] | max, 100] | min | round(0) }}
             {% endif %}
           {% endif %}
 
-      # ENERGIFÖRBRUKNING - Aktuell effekt när elementet är på
+      # Effekt när elementet är på (pluggen mäter inte effekt)
       - name: "Friggebod aktuell effekt"
         unit_of_measurement: "W"
         device_class: "power"
         state_class: "measurement"
         icon: mdi:flash
         state: >
-          {% if is_state('switch.friggebod_elvarme', 'on') %}
-            {{ states('input_number.friggebod_element_effekt') | float(750) }}
-          {% else %}
-            0
-          {% endif %}
+          {{ states('input_number.friggebod_element_effekt') | float(750)
+             if is_state('switch.friggebod_elvarme', 'on') else 0 }}
 
-      # ENERGIFÖRBRUKNING - kWh sedan senaste reset
-      - name: "Friggebod energiförbrukning total"
-        unit_of_measurement: "kWh"
-        device_class: "energy"
-        state_class: "total_increasing"
-        icon: mdi:lightning-bolt-circle
-        state: >
-          {% set runtime = states('counter.friggebod_varme_tid') | int(0) %}
-          {% set effekt_kw = states('input_number.friggebod_element_effekt') | float(750) / 1000 %}
-          {{ (runtime * 10 / 60 * effekt_kw) | round(2) }}
-
-      # KOSTNAD - Total kostnad baserat på energiförbrukning
+      # Kostnad baserat på total energi
       - name: "Friggebod värmekostnad total"
         unit_of_measurement: "SEK"
         icon: mdi:currency-sek
         state: >
-          {% set kwh = states('sensor.friggebod_energiforbrukning_total') | float(0) %}
-          {% set pris = states('input_number.friggebod_elpris') | float(1.5) %}
-          {{ (kwh * pris) | round(2) }}
+          {{ (states('sensor.friggebod_energiforbrukning_total') | float(0)
+              * states('input_number.forrad_elpris') | float(1.5)) | round(2) }}
 
+      # Andel av dygnet (hittills) som värmen varit på
+      - name: "Friggebod drifttid procent"
+        unit_of_measurement: "%"
+        icon: mdi:percent
+        state: >
+          {% set hours = (now() - today_at()).total_seconds() / 3600 %}
+          {% set on_h = states('sensor.friggebod_varmetid_idag') | float(0) %}
+          {{ (on_h / hours * 100) | round(1) if hours > 0.1 else 0 }}
+
+      ############################################
+      # BYGGNADSFYSIK (endast information)
+      ############################################
+      # Byggnadsdata: 15m² golvyta, 2.2m takhöjd = 33m³ volym
       # FYSIK - Värmebehov per grad temperaturskillnad (W/°C)
       - name: "Friggebod värmebehov per grad"
         unit_of_measurement: "W/°C"
@@ -183,7 +254,7 @@ template:
           {% set t_in = states('sensor.friggebod_temperatur') | float(0) %}
           {% set t_out = states('sensor.ute') | float(0) %}
           {% set delta_t = t_in - t_out %}
-          {% set runtime_hours = states('counter.friggebod_varme_tid') | int(0) * 10 / 60 %}
+          {% set runtime_hours = states('sensor.friggebod_varmetid_idag') | float(0) %}
           {{ (delta_t * runtime_hours / 24) | round(2) }}
 
       # EFFEKTIVITET - COP (Coefficient of Performance)
@@ -209,8 +280,8 @@ template:
         icon: mdi:cash-clock
         state: >
           {% set effekt_kw = states('input_number.friggebod_element_effekt') | float(750) / 1000 %}
-          {% set pris = states('input_number.friggebod_elpris') | float(1.5) %}
-          {% set max_runtime_hours = 4 %}
+          {% set pris = states('input_number.forrad_elpris') | float(1.5) %}
+          {% set max_runtime_hours = 24 %}
           {{ (effekt_kw * max_runtime_hours * pris) | round(2) }}
 
       # PROGNOS - Effektbehov vid -10°C ute (för dimensionering)
@@ -221,7 +292,7 @@ template:
           {{ states('sensor.friggebod_temperatur') not in ['unknown', 'unavailable', '']
              and states('sensor.ute') not in ['unknown', 'unavailable', ''] }}
         state: >
-          {% set t_inne_onskat = 5 %}
+          {% set t_inne_onskat = states('input_number.friggebod_min_temp') | float(2) %}
           {% set t_ute = -10 %}
           {% set delta_t = t_inne_onskat - t_ute %}
           {% set varmebehov_per_grad = states('sensor.friggebod_varmebehov_per_grad') | float(50) %}
@@ -246,57 +317,37 @@ template:
             unavailable
           {% endif %}
 
-      # STATISTIK - Drift-tid i procent idag
-      - name: "Friggebod drifttid procent"
-        unit_of_measurement: "%"
-        icon: mdi:percent
-        state: >
-          {% set runtime_periods = states('counter.friggebod_varme_tid') | int(0) %}
-          {% set hour = now().hour %}
-          {% set minutes = now().minute %}
-          {% set elapsed_periods = (hour * 60 + minutes) / 10 %}
-          {% if elapsed_periods > 0 %}
-            {{ ((runtime_periods / elapsed_periods) * 100) | round(1) }}
-          {% else %}
-            0
-          {% endif %}
-
 ############################################
-# ENERGIBERÄKNINGAR & FYSIK
+# DRIFTTID & ENERGI
 ############################################
-# Beräknar energiförbrukning, värmebehov, U-värde och andra fysiska parametrar
-# Byggnadsdata: 15m² golvyta, 2.2m takhöjd = 33m³ volym
+sensor:
+  # Exakt drifttid idag (timmar) från pluggens historik
+  - platform: history_stats
+    name: Friggebod värmetid idag
+    unique_id: friggebod_varmetid_idag
+    entity_id: switch.friggebod_elvarme
+    state: "on"
+    type: time
+    start: "{{ today_at() }}"
+    end: "{{ now() }}"
 
-input_number:
-  friggebod_element_effekt:
-    name: Friggebod elementeffekt
-    min: 0
-    max: 2000
-    step: 50
-    unit_of_measurement: "W"
-    icon: mdi:lightning-bolt
-    mode: box
-    initial: 750
+  # Ackumulerad energi (kWh), nollställs aldrig
+  - platform: integration
+    name: Friggebod energiförbrukning total
+    unique_id: friggebod_energiforbrukning_total
+    source: sensor.friggebod_aktuell_effekt
+    unit_prefix: k
+    method: left
+    round: 3
+    max_sub_interval:
+      minutes: 5
 
-  friggebod_elpris:
-    name: Friggebod elpris
-    min: 0
-    max: 10
-    step: 0.1
-    unit_of_measurement: "SEK/kWh"
-    icon: mdi:currency-sek
-    mode: box
-    initial: 1.5
-
-############################################
-# UTILITY METERS - Daglig/Månatlig statistik
-############################################
 utility_meter:
   friggebod_energi_daglig:
     source: sensor.friggebod_energiforbrukning_total
     cycle: daily
     name: Friggebod energi idag
-    
+
   friggebod_energi_manatlig:
     source: sensor.friggebod_energiforbrukning_total
     cycle: monthly
@@ -306,175 +357,100 @@ utility_meter:
     source: sensor.friggebod_varmekostnad_total
     cycle: daily
     name: Friggebod kostnad idag
-    
+
   friggebod_kostnad_manatlig:
     source: sensor.friggebod_varmekostnad_total
     cycle: monthly
     name: Friggebod kostnad denna månad
 
 ############################################
-# HELPERS
-############################################
-# Input boolean för att aktivera/avaktivera automatisk värmestyrning
-# Timer för minimum gångtid
-# Counter för att räkna värmetid per dag
-
-input_boolean:
-  friggebod_varme_auto:
-    name: Friggebod värme automatik
-    icon: mdi:radiator
-
-timer:
-  friggebod_min_runtime:
-    name: Friggebod min gångtid
-    duration: "00:30:00"  # 30 minuter minimum gångtid
-
-counter:
-  friggebod_varme_tid:
-    name: Friggebod värmetid idag
-    initial: 0
-    step: 1  # Räknar antalet 10-minuters perioder
-
-############################################
 # AUTOMATIONER
 ############################################
-# NOTERING: Gränsvärdena sätts i automationens variables nedan.
-
-# AUTO 1: Räkna värmetid (körs var 10:e minut)
-# Räknar upp counter för att begränsa total värmetid per dag
 automation:
-  - alias: Friggebod – räkna värmetid
-    description: Räknar upp värmetid varje 10:e minut när värmaren är på
+  # Styrning (gemensam blueprint, samma som Förråd och Garage)
+  - alias: Friggebod – klimatstyrning
+    id: friggebod_klimatstyrning
+    use_blueprint:
+      path: hagaholm/klimatstyrning_plugg.yaml
+      input:
+        temp_sensor: sensor.friggebod_temperatur
+        humidity_sensor: sensor.friggebod_luftfuktighet
+        outdoor_temp_sensor: sensor.ute
+        switch_entity: switch.friggebod_elvarme
+        enable_entity: input_boolean.friggebod_varme_auto
+        t_min_entity: input_number.friggebod_min_temp
+        t_max_entity: input_number.friggebod_max_temp
+        rh_on_entity: input_number.friggebod_rh_till
+        rh_off_entity: input_number.friggebod_rh_fran
+        status_entity: input_text.friggebod_klimat_status
+        # Fysiska givare: styr inte på gamla värden
+        source_entities:
+          - sensor.timmerflotte_temp_hmd_sensor_temperatur_4
+          - sensor.timmerflotte_temp_hmd_sensor_luftfuktighet_4
+        temp_hysteresis: 1.0
+        min_on_minutes: 15
+        min_off_minutes: 5
+        fallback_outdoor_temp: 2
+
+  # Larm: för kallt, värmen räcker inte, för varmt, för fuktigt.
+  # (Givare som slutar rapportera larmas av sensor_reading_missing.yaml.)
+  - alias: Friggebod – klimatlarm
+    id: friggebod_klimatlarm
+    mode: queued
     trigger:
-      - platform: time_pattern
-        minutes: "/10"  # Var 10:e minut
-    condition:
-      - condition: state
-        entity_id: switch.friggebod_elvarme
-        state: "on"
-    action:
-      - service: counter.increment
-        target:
-          entity_id: counter.friggebod_varme_tid
-
-  # AUTO 2: Reset värmetid vid midnatt
-  - alias: Friggebod – reset värmetid
-    description: Nollställer värmetidsräknaren varje midnatt
-    trigger:
-      - platform: time
-        at: "00:00:00"
-    action:
-      - service: counter.reset
-        target:
-          entity_id: counter.friggebod_varme_tid
-
-  # AUTO 3: HUVUDLOGIK - Smart värmestyrning
-  # Prioritetsordning:
-  # 1. FROSTSKYDD - Aktiveras vid låg temperatur
-  # 2. FUKTDRIVEN VÄRME - Reglerar för fuktbalans
-  # 3. AVAKTIVERING - Stänger av när villkor inte uppfyllda
-  - alias: Friggebod – komplett smart värmestyrning
-    description: Styr värmaren baserat på temperatur, fukt och daglig körning
-    mode: restart
-    trigger:
-      - platform: time_pattern
-        minutes: "/5"  # Kontrollerar var 5:e minut
-      - platform: state
-        entity_id:
-          - sensor.friggebod_temperatur
-          - sensor.friggebod_luftfuktighet
-          - sensor.ute
-          - sensor.ute_friggebod_humidity
-
-    condition:
-      - condition: state
-        entity_id: input_boolean.friggebod_varme_auto
-        state: "on"
-
+      - platform: template
+        value_template: >
+          {{ states('sensor.friggebod_temperatur') | float(99)
+             < states('input_number.friggebod_min_temp') | float(2) - 3 }}
+        for: "00:30:00"
+        id: lag_temp
+      - platform: template
+        value_template: >
+          {{ is_state('switch.friggebod_elvarme', 'on')
+             and states('sensor.friggebod_temperatur') | float(99)
+                 < states('input_number.friggebod_min_temp') | float(2) - 1 }}
+        for: "03:00:00"
+        id: varme_racker_inte
+      - platform: template
+        value_template: >
+          {{ states('sensor.friggebod_temperatur') | float(-99)
+             > states('input_number.friggebod_max_temp') | float(14) + 4
+             and states('sensor.ute') | float(99) < 10 }}
+        for: "00:30:00"
+        id: hog_temp
+      - platform: template
+        value_template: >
+          {{ states('sensor.friggebod_luftfuktighet') | float(0)
+             > states('input_number.friggebod_rh_till') | float(68) + 8 }}
+        for: "06:00:00"
+        id: hog_fukt
     action:
       - variables:
-          # Konfigurerbara värden
-          temp_frostskydd: 3
-          temp_min_for_fuktvarme: 0
-          rh_aktivering: 60
-          rh_avaktivering: 55
-          delta_abs_aktivering: 1.0
-          delta_abs_avaktivering: 0.5
-          max_varmetid: 24
-          
-          # Sensorvärden
-          temp_in: "{{ states('sensor.friggebod_temperatur') | float(0) }}"
-          rh_in: "{{ states('sensor.friggebod_luftfuktighet') | float(0) }}"
-          abs_in: "{{ states('sensor.friggebod_absolut_fukt_inne') | float(0) }}"
-          abs_out: "{{ states('sensor.utomhus_absolut_fukt') | float(0) }}"
-          delta_abs: "{{ abs_in - abs_out }}"
-          runtime_ok: "{{ states('counter.friggebod_varme_tid') | int(0) < max_varmetid }}"
+          t: "{{ states('sensor.friggebod_temperatur') }}"
+          rh: "{{ states('sensor.friggebod_luftfuktighet') }}"
+          ute: "{{ states('sensor.ute') }}"
+          rubrik: >-
+            {{ {'lag_temp': 'Friggebod - för kallt',
+                'varme_racker_inte': 'Friggebod - värmen räcker inte',
+                'hog_temp': 'Friggebod - för varmt',
+                'hog_fukt': 'Friggebod - hög luftfuktighet'}[trigger.id] }}
+          text: >-
+            {{ {'lag_temp': 'Temperaturen är långt under min. Kontrollera elementet, pluggen och att automatiken är på.',
+                'varme_racker_inte': 'Elementet har varit på i 3 h men temperaturen är fortfarande under min. Är elementets termostat på max? Är dörren stängd?',
+                'hog_temp': 'Temperaturen är långt över max fast det är kallt ute. Har pluggen fastnat i läge på?',
+                'hog_fukt': 'RH har varit högt i 6 h. Risk för mögel i dynor och madrasser. Kontrollera elementet, läckage och ventilation.'}[trigger.id] }}
+      - service: "{{ states('input_text.friggebod_notification_target') }}"
+        data:
+          title: "{{ rubrik }}"
+          message: >-
+            {{ text }}
+            Temp: {{ t }} °C, RH: {{ rh }} %, ute: {{ ute }} °C.
+            Status: {{ states('input_text.friggebod_klimat_status') }}
 
-      - choose:
-
-          # PRIORITET 1: FROSTSKYDD
-          # Aktiveras vid låg temperatur för att skydda mot frostskador
-          - conditions:
-              - condition: template
-                value_template: "{{ temp_in < temp_frostskydd }}"
-            sequence:
-              - service: switch.turn_on
-                target:
-                  entity_id: switch.friggebod_elvarme
-              - condition: state
-                entity_id: timer.friggebod_min_runtime
-                state: "idle"
-              - service: timer.start
-                target:
-                  entity_id: timer.friggebod_min_runtime
-
-          # PRIORITET 2: FUKTDRIVEN VÄRME
-          # Aktiveras när:
-          # - Relativ fukt > 60%
-          # - Absolut fukt inne > ute + 1.0 g/m³
-          # - Temperatur > 0°C
-          # - Daglig körtid < 24 perioder (4h)
-          - conditions:
-              - condition: template
-                value_template: >
-                  {{ rh_in > rh_aktivering
-                     and delta_abs > delta_abs_aktivering
-                     and temp_in > temp_min_for_fuktvarme
-                     and runtime_ok }}
-            sequence:
-              - service: switch.turn_on
-                target:
-                  entity_id: switch.friggebod_elvarme
-              - condition: state
-                entity_id: timer.friggebod_min_runtime
-                state: "idle"
-              - service: timer.start
-                target:
-                  entity_id: timer.friggebod_min_runtime
-
-          # PRIORITET 3: STÄNG AV
-          # Avaktiveras när:
-          # - Relativ fukt < 55% ELLER
-          # - Absolut fukt-delta < 0.5 g/m³ ELLER
-          # - Daglig körtid uppnådd
-          # OCH minimum gångtid är över
-          - conditions:
-              - condition: template
-                value_template: >
-                  {{ rh_in < rh_avaktivering or delta_abs < delta_abs_avaktivering or not runtime_ok }}
-              - condition: state
-                entity_id: timer.friggebod_min_runtime
-                state: "idle"
-            sequence:
-              - service: switch.turn_off
-                target:
-                  entity_id: switch.friggebod_elvarme
-
-  # AUTO 4: MÖGELVARNING
-  # Skickar notifikation om mögelrisken är högt under längre tid.
-  # Notification-target kan ändras via input_text.friggebod_notification_target
+  # Mögelvarning när mögelrisken är hög länge
   - alias: Friggebod – mögelvarning
-    description: Varnar när mögelrisken är över 50% i mer än 6 timmar
+    id: friggebod_mogelvarning
+    description: Varnar när mögelrisken är över 50 % i mer än 6 timmar
     trigger:
       - platform: numeric_state
         entity_id: sensor.friggebod_mogelrisk

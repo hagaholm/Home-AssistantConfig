@@ -17,13 +17,15 @@
 #
 # Design Pattern:
 # - Time pattern trigger checks every 5 minutes
-# - Template sensors track last_changed timestamp
-# - If sensor unchanged > threshold: Send notification
+# - If sensor has not reported for 2 h: notify once, set flag
+# - Flag is cleared (with notification) when the sensor is back
+# - Logic: blueprints/automation/hagaholm/avlasning_saknas.yaml
+# - Checks the physical source sensors, not the template proxies
 # - Input booleans enable/disable alarms per sensor
 #
 # Safety Notes:
 # - Critical sensors (freezer/fridge) have stricter thresholds
-# - Notifications sent via persistent_notification service
+# - Notifications sent to the mobile app (zone target for climate rooms)
 # - Manual alarm enable/disable prevents alert spam
 #
 ####################################################
@@ -78,368 +80,122 @@ input_boolean:
 #########################################################
 automation:
   - alias: Avläsning saknas, frys
-    id: '4782464542967' 
+    id: '4782464542967'
+    use_blueprint:
+      path: hagaholm/avlasning_saknas.yaml
+      input:
+        sensor_name: Frys
+        source_entities:
+          - sensor.frys_temperature
+        alarm_flag: input_boolean.frys_reading_missing_alarm
 
-    trigger:
-      - platform: time_pattern
-        minutes: "/5"
-
-    condition:
-      condition: and
-      conditions:
-        - condition: state
-          entity_id: input_boolean.frys_reading_missing_alarm
-          state: 'off'
-        - condition: template
-          value_template: >
-            {% set sensor = states.sensor.frys_temperature %}
-            {{ sensor is none or (as_timestamp(now()) - as_timestamp(sensor.last_updated, default=0)) > 7200 }}
-
-    action:
-      - service: homeassistant.turn_on
-        entity_id: input_boolean.frys_reading_missing_alarm
-#      - service: notify.mobile_app_sm_a528b
-#        data:
-#          message: 'Frys - ingen avläsning på 2 timmar'
-#########################################################
   - alias: Avläsning saknas, kyl
-    id: '2008772825184' 
+    id: '2008772825184'
+    use_blueprint:
+      path: hagaholm/avlasning_saknas.yaml
+      input:
+        sensor_name: Kyl
+        source_entities:
+          - sensor.kyl_temperature
+        alarm_flag: input_boolean.kyl_reading_missing_alarm
 
-    trigger:
-      - platform: time_pattern
-        minutes: "/5"
-
-    condition:
-      condition: and
-      conditions:
-        - condition: state
-          entity_id: input_boolean.kyl_reading_missing_alarm
-          state: 'off'
-        - condition: template
-          value_template: >
-            {% set sensor = states.sensor.kyl_temperature %}
-            {{ sensor is none or (as_timestamp(now()) - as_timestamp(sensor.last_updated, default=0)) > 7200 }}
-
-    action:
-      - service: homeassistant.turn_on
-        entity_id: input_boolean.kyl_reading_missing_alarm
-#      - service: notify.mobile_app_sm_a528b
-#        data:
-#          message: 'Kyl - ingen avläsning på 2 timmar'
-#########################################################
   - alias: Avläsning saknas, badrum
-    id: '5641138757501' 
+    id: '5641138757501'
+    use_blueprint:
+      path: hagaholm/avlasning_saknas.yaml
+      input:
+        sensor_name: Badrum
+        source_entities:
+          - sensor.lumi_lumi_weather_temperature_4
+          - sensor.lumi_lumi_weather_humidity_4
+        alarm_flag: input_boolean.badrum_reading_missing_alarm
 
-    trigger:
-      - platform: time_pattern
-        minutes: "/5"
-
-    condition:
-      condition: and
-      conditions:
-        - condition: state
-          entity_id: input_boolean.badrum_reading_missing_alarm
-          state: 'off'
-        - condition: or
-          conditions:
-            - condition: template
-              value_template: >
-                {% set lu = states.sensor.badrum_temperatur.last_updated if states.sensor.badrum_temperatur is defined and states.sensor.badrum_temperatur.last_updated is not none and states.sensor.badrum_temperatur.last_updated != '' else none %}
-                {% if lu is none %}
-                  0
-                {% else %}
-                  {{ (as_timestamp(now()) - as_timestamp(lu)) > 7200 }}
-                {% endif %}
-            - condition: template
-              value_template: >
-                {% set lu = states.sensor.badrum_luftfuktighet.last_updated if states.sensor.badrum_luftfuktighet is defined and states.sensor.badrum_luftfuktighet.last_updated is not none and states.sensor.badrum_luftfuktighet.last_updated != '' else none %}
-                {% if lu is none %}
-                  0
-                {% else %}
-                  {{ (as_timestamp(now()) - as_timestamp(lu)) > 7200 }}
-                {% endif %}
-
-    action:
-      - service: homeassistant.turn_on
-        entity_id: input_boolean.badrum_reading_missing_alarm
-#      - service: notify.mobile_app_sm_a528b
-#        data:
-#          message: 'Badrum - ingen avläsning på 2 timmar'
-#########################################################
   - alias: Avläsning saknas, tvättstuga
-    id: '5958125818056' 
+    id: '5958125818056'
+    use_blueprint:
+      path: hagaholm/avlasning_saknas.yaml
+      input:
+        sensor_name: Tvättstuga
+        source_entities:
+          - sensor.tvattstuga_temperature
+          - sensor.tvattstuga_humidity
+        alarm_flag: input_boolean.tvattstuga_reading_missing_alarm
 
-    trigger:
-      - platform: time_pattern
-        minutes: "/5"
-
-    condition:
-      condition: and
-      conditions:
-        - condition: state
-          entity_id: input_boolean.tvattstuga_reading_missing_alarm
-          state: 'off'
-        - condition: or
-          conditions:
-            - condition: template
-              value_template: >
-                {% set lu = states.sensor.tvattstuga_temperature.last_updated if states.sensor.tvattstuga_temperature is defined and states.sensor.tvattstuga_temperature.last_updated is not none and states.sensor.tvattstuga_temperature.last_updated != '' else none %}
-                {% if lu is none %}
-                  0
-                {% else %}
-                  {{ (as_timestamp(now()) - as_timestamp(lu)) > 7200 }}
-                {% endif %}
-            - condition: template
-              value_template: >
-                {% set lu = states.sensor.tvattstuga_humidity.last_updated if states.sensor.tvattstuga_humidity is defined and states.sensor.tvattstuga_humidity.last_updated is not none and states.sensor.tvattstuga_humidity.last_updated != '' else none %}
-                {% if lu is none %}
-                  0
-                {% else %}
-                  {{ (as_timestamp(now()) - as_timestamp(lu)) > 7200 }}
-                {% endif %}
-
-    action:
-      - service: homeassistant.turn_on
-        entity_id: input_boolean.tvattstuga_reading_missing_alarm
-#      - service: notify.mobile_app_sm_a528b
-#        data:
-#          message: 'Badrum - ingen avläsning på 2 timmar'
-#########################################################
   - alias: Avläsning saknas, värmepump
-    id: '9021569127315' 
+    id: '9021569127315'
+    use_blueprint:
+      path: hagaholm/avlasning_saknas.yaml
+      input:
+        sensor_name: Värmepump
+        source_entities:
+          - sensor.varmepump_temperature
+        alarm_flag: input_boolean.varmepump_reading_missing_alarm
 
-    trigger:
-      - platform: time_pattern
-        minutes: "/5"
-
-    condition:
-      condition: and
-      conditions:
-        - condition: state
-          entity_id: input_boolean.varmepump_reading_missing_alarm
-          state: 'off'
-        - condition: template
-          value_template: >
-            {% set lu = states.sensor.varmepump_temperature.last_updated if states.sensor.varmepump_temperature is defined and states.sensor.varmepump_temperature.last_updated is not none and states.sensor.varmepump_temperature.last_updated != '' else none %}
-            {% if lu is none %}
-              0
-            {% else %}
-              {{ (as_timestamp(now()) - as_timestamp(lu)) > 7200 }}
-            {% endif %}
-
-    action:
-      - service: homeassistant.turn_on
-        entity_id: input_boolean.varmepump_reading_missing_alarm
-#      - service: notify.mobile_app_sm_a528b
-#        data:
-#          message: 'Värmepump - ingen avläsning på 2 timmar'
-#########################################################
   - alias: Avläsning saknas, vardagsrum
-    id: '5205003067301' 
+    id: '5205003067301'
+    use_blueprint:
+      path: hagaholm/avlasning_saknas.yaml
+      input:
+        sensor_name: Vardagsrum
+        source_entities:
+          - sensor.lumi_lumi_sensor_ht_agl02_temperatur_2
+          - sensor.lumi_lumi_sensor_ht_agl02_luftfuktighet_2
+        alarm_flag: input_boolean.vardagsrum_reading_missing_alarm
 
-    trigger:
-      - platform: time_pattern
-        minutes: "/5"
-
-    condition:
-      condition: and
-      conditions:
-        - condition: state
-          entity_id: input_boolean.vardagsrum_reading_missing_alarm
-          state: 'off'
-        - condition: template
-          value_template: >
-            {% set lu = states.sensor.vardagsrum_temperatur.last_updated if states.sensor.vardagsrum_temperatur is defined and states.sensor.vardagsrum_temperatur.last_updated is not none and states.sensor.vardagsrum_temperatur.last_updated != '' else none %}
-            {% if lu is none %}
-              0
-            {% else %}
-              {{ (as_timestamp(now()) - as_timestamp(lu)) > 7200 }}
-            {% endif %}
-
-    action:
-      - service: homeassistant.turn_on
-        entity_id: input_boolean.vardagsrum_reading_missing_alarm
-#      - service: notify.mobile_app_sm_a528b
-#        data:
-#          message: 'Vardagsrum - ingen avläsning på 2 timmar'
-#########################################################
   - alias: Avläsning saknas, hall
-    id: '7710104824742' 
+    id: '7710104824742'
+    use_blueprint:
+      path: hagaholm/avlasning_saknas.yaml
+      input:
+        sensor_name: Hall
+        source_entities:
+          - sensor.timmerflotte_temp_hmd_sensor_temperatur_5
+          - sensor.timmerflotte_temp_hmd_sensor_luftfuktighet_5
+        alarm_flag: input_boolean.hall_reading_missing_alarm
 
-    trigger:
-      - platform: time_pattern
-        minutes: "/5"
-
-    condition:
-      condition: and
-      conditions:
-        - condition: state
-          entity_id: input_boolean.hall_reading_missing_alarm
-          state: 'off'
-        - condition: or
-          conditions:
-            - condition: template
-              value_template: >
-                {% set lu = states.sensor.hall_temperatur.last_updated if states.sensor.hall_temperatur is defined and states.sensor.hall_temperatur.last_updated is not none and states.sensor.hall_temperatur.last_updated != '' else none %}
-                {% if lu is none %}
-                  0
-                {% else %}
-                  {{ (as_timestamp(now()) - as_timestamp(lu)) > 7200 }}
-                {% endif %}
-            - condition: template
-              value_template: >
-                {% set lu = states.sensor.hall_luftfuktighet.last_updated if states.sensor.hall_luftfuktighet is defined and states.sensor.hall_luftfuktighet.last_updated is not none and states.sensor.hall_luftfuktighet.last_updated != '' else none %}
-                {% if lu is none %}
-                  0
-                {% else %}
-                  {{ (as_timestamp(now()) - as_timestamp(lu)) > 7200 }}
-                {% endif %}
-
-    action:
-      - service: homeassistant.turn_on
-        entity_id: input_boolean.hall_reading_missing_alarm
-#      - service: notify.mobile_app_sm_a528b
-#        data:
-#          message: 'Hall - ingen avläsning på 2 timmar'
-#########################################################
   - alias: Avläsning saknas, garage
-    id: '1275299990495' 
+    id: '1275299990495'
+    use_blueprint:
+      path: hagaholm/avlasning_saknas.yaml
+      input:
+        sensor_name: Garage
+        source_entities:
+          - sensor.garage_temperature
+          - sensor.garage_humidity
+        alarm_flag: input_boolean.garage_reading_missing_alarm
+        notify_target_entity: input_text.garage_notification_target
 
-    trigger:
-      - platform: time_pattern
-        minutes: "/5"
-
-    condition:
-      condition: and
-      conditions:
-        - condition: state
-          entity_id: input_boolean.garage_reading_missing_alarm
-          state: 'off'
-        - condition: or
-          conditions:
-            - condition: template
-              value_template: >
-                {% set lu = states.sensor.garage_temperature.last_updated if states.sensor.garage_temperature is defined and states.sensor.garage_temperature.last_updated is not none and states.sensor.garage_temperature.last_updated != '' else none %}
-                {% if lu is none %}
-                  0
-                {% else %}
-                  {{ (as_timestamp(now()) - as_timestamp(lu)) > 7200 }}
-                {% endif %}
-            - condition: template
-              value_template: >
-                {% set lu = states.sensor.garage_humidity.last_updated if states.sensor.garage_humidity is defined and states.sensor.garage_humidity.last_updated is not none and states.sensor.garage_humidity.last_updated != '' else none %}
-                {% if lu is none %}
-                  0
-                {% else %}
-                  {{ (as_timestamp(now()) - as_timestamp(lu)) > 7200 }}
-                {% endif %}
-
-    action:
-      - service: homeassistant.turn_on
-        entity_id: input_boolean.garage_reading_missing_alarm
-#      - service: notify.mobile_app_sm_a528b
-#        data:
-#          message: 'Garage - ingen avläsning på 2 timmar'
-#########################################################
   - alias: Avläsning saknas, förråd
-    id: '5954390123757' 
+    id: '5954390123757'
+    use_blueprint:
+      path: hagaholm/avlasning_saknas.yaml
+      input:
+        sensor_name: Förråd
+        source_entities:
+          - sensor.timmerflotte_temp_hmd_sensor_temperatur
+          - sensor.timmerflotte_temp_hmd_sensor_luftfuktighet
+        alarm_flag: input_boolean.forrad_reading_missing_alarm
+        notify_target_entity: input_text.forrad_notification_target
 
-    trigger:
-      - platform: time_pattern
-        minutes: "/5"
-
-    condition:
-      condition: and
-      conditions:
-        - condition: state
-          entity_id: input_boolean.forrad_reading_missing_alarm
-          state: 'off'
-        - condition: template
-          value_template: >
-            {% set sensor = states.sensor.forrad_temperature %}
-            {{ sensor is none or (as_timestamp(now()) - as_timestamp(sensor.last_updated, default=0)) > 7200 }}
-
-    action:
-      - service: homeassistant.turn_on
-        entity_id: input_boolean.forrad_reading_missing_alarm
-#      - service: notify.mobile_app_sm_a528b
-#        data:
-#          message: 'Förråd - ingen avläsning på 2 timmar'
-#########################################################
   - alias: Avläsning saknas, friggebod
-    id: '3669237360618' 
+    id: '3669237360618'
+    use_blueprint:
+      path: hagaholm/avlasning_saknas.yaml
+      input:
+        sensor_name: Friggebod
+        source_entities:
+          - sensor.timmerflotte_temp_hmd_sensor_temperatur_4
+          - sensor.timmerflotte_temp_hmd_sensor_luftfuktighet_4
+        alarm_flag: input_boolean.friggebod_reading_missing_alarm
+        notify_target_entity: input_text.friggebod_notification_target
 
-    trigger:
-      - platform: time_pattern
-        minutes: "/5"
-
-    condition:
-      condition: and
-      conditions:
-        - condition: state
-          entity_id: input_boolean.friggebod_reading_missing_alarm
-          state: 'off'
-        - condition: or
-          conditions:
-            - condition: template
-              value_template: >
-                {% set lu = states.sensor.friggebod_temperatur.last_updated if states.sensor.friggebod_temperatur is defined and states.sensor.friggebod_temperatur.last_updated is not none and states.sensor.friggebod_temperatur.last_updated != '' else none %}
-                {% if lu is none %}
-                  0
-                {% else %}
-                  {{ (as_timestamp(now()) - as_timestamp(lu)) > 7200 }}
-                {% endif %}
-            - condition: template
-              value_template: >
-                {% set lu = states.sensor.friggebod_luftfuktighet.last_updated if states.sensor.friggebod_luftfuktighet is defined and states.sensor.friggebod_luftfuktighet.last_updated is not none and states.sensor.friggebod_luftfuktighet.last_updated != '' else none %}
-                {% if lu is none %}
-                  0
-                {% else %}
-                  {{ (as_timestamp(now()) - as_timestamp(lu)) > 7200 }}
-                {% endif %}
-
-    action:
-      - service: homeassistant.turn_on
-        entity_id: input_boolean.friggebod_reading_missing_alarm
-#      - service: notify.mobile_app_sm_a528b
-#        data:
-#          message: 'Friggebod - ingen avläsning på 2 timmar'
-#########################################################
   - alias: Avläsning saknas, ute friggebod
-    id: '9156942785777' 
-
-    trigger:
-      - platform: time_pattern
-        minutes: "/5"
-    condition:
-      condition: and
-      conditions:
-        - condition: state
-          entity_id: input_boolean.ute_friggebod_reading_missing_alarm
-          state: 'off'
-        - condition: or
-          conditions:
-            - condition: template
-              value_template: >
-                {% set lu = states.sensor.ute_friggebod_temperature.last_updated if states.sensor.ute_friggebod_temperature is defined and states.sensor.ute_friggebod_temperature.last_updated is not none and states.sensor.ute_friggebod_temperature.last_updated != '' else none %}
-                {% if lu is none %}
-                  0
-                {% else %}
-                  {{ (as_timestamp(now()) - as_timestamp(lu)) > 7200 }}
-                {% endif %}
-            - condition: template
-              value_template: >
-                {% set lu = states.sensor.ute_friggebod_humidity.last_updated if states.sensor.ute_friggebod_humidity is defined and states.sensor.ute_friggebod_humidity.last_updated is not none and states.sensor.ute_friggebod_humidity.last_updated != '' else none %}
-                {% if lu is none %}
-                  0
-                {% else %}
-                  {{ (as_timestamp(now()) - as_timestamp(lu)) > 7200 }}
-                {% endif %}
-
-    action:
-      - service: homeassistant.turn_on
-        entity_id: input_boolean.ute_friggebod_reading_missing_alarm
-#      - service: notify.mobile_app_sm_a528b
-#        data:
-#          message: 'Friggebod - ingen avläsning på 2 timmar'
-#########################################################
+    id: '9156942785777'
+    use_blueprint:
+      path: hagaholm/avlasning_saknas.yaml
+      input:
+        sensor_name: Ute friggebod
+        source_entities:
+          - sensor.ute_friggebod_temperature
+          - sensor.ute_friggebod_humidity
+        alarm_flag: input_boolean.ute_friggebod_reading_missing_alarm

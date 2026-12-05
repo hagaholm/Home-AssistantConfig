@@ -485,15 +485,15 @@ template:
         state: >-
           {% set readings = [states('sensor.forrad_temperature') | float(none), states('sensor.friggebod_temperatur') | float(none), states('sensor.frys_temperature') | float(none), states('sensor.kyl_temperature') | float(none), states('sensor.uterum_temperatur') | float(none), states('sensor.varmepump_temperature') | float(none)] %}
           {% if readings | select('equalto', none) | list %}Data saknas
-          {% elif readings[0] > 11 or readings[0] < 4 or readings[1] > 23 or readings[1] < 19 or readings[2] > -13 or readings[2] < -25 or readings[3] > 10 or readings[3] < 3 or readings[4] > 35 or readings[5] > 55 or readings[5] < 20 %}Larmvillkor uppfyllt
+          {% elif readings[0] > 11 or readings[0] < 4 or (readings[1] > states('input_number.friggebod_max_temp') | float(14) + 4 and states('sensor.ute') | float(99) < 10) or readings[1] < states('input_number.friggebod_min_temp') | float(2) - 3 or readings[2] > -13 or readings[2] < -25 or readings[3] > 10 or readings[3] < 3 or readings[4] > 35 or readings[5] > 55 or readings[5] < 20 %}Larmvillkor uppfyllt
           {% else %}OK{% endif %}
         attributes:
           reason: >-
-            {% if this.state == 'Larmvillkor uppfyllt' %}Minst en temperatur ligger utanför ett larmintervall. Notifieringen kräver normalt att villkoret kvarstår i 10 minuter; friggebodens frysvakt kräver 5 minuter under 3 °C.
+            {% if this.state == 'Larmvillkor uppfyllt' %}Minst en temperatur ligger utanför ett larmintervall. Notifieringen kräver normalt att villkoret kvarstår i 10 minuter; friggebodens larm kräver 30 minuter.
             {% elif this.state == 'Data saknas' %}Minst en övervakad temperatursensor saknar ett numeriskt värde
             {% else %}Alla övervakade temperaturer är inom sina larmintervall{% endif %}
           alert_rules: >-
-            Förråd {{ states('sensor.forrad_temperature') }} °C: larm under 4 eller över 11 °C när ute är under 5 °C, efter 10 min. Friggebod {{ states('sensor.friggebod_temperatur') }} °C: larm under 19 eller över 23 °C efter 10 min när ute är under 15 °C; frysvakt under 3 °C efter 5 min. Frys {{ states('sensor.frys_temperature') }} °C: larm över -13 eller under -25 °C efter 10 min. Kyl {{ states('sensor.kyl_temperature') }} °C: larm under 3 eller över 10 °C efter 10 min. Uterum {{ states('sensor.uterum_temperatur') }} °C: larm över 35 °C efter 10 min. Ackumulatortank {{ states('sensor.varmepump_temperature') }} °C: larm under 20 eller över 55 °C efter 10 min.
+            Förråd {{ states('sensor.forrad_temperature') }} °C: larm under 4 eller över 11 °C när ute är under 5 °C, efter 10 min. Friggebod {{ states('sensor.friggebod_temperatur') }} °C: larm under {{ states('input_number.friggebod_min_temp') | float(2) - 3 }} °C, eller över {{ states('input_number.friggebod_max_temp') | float(14) + 4 }} °C när ute är under 10 °C, efter 30 min. Frys {{ states('sensor.frys_temperature') }} °C: larm över -13 eller under -25 °C efter 10 min. Kyl {{ states('sensor.kyl_temperature') }} °C: larm under 3 eller över 10 °C efter 10 min. Uterum {{ states('sensor.uterum_temperatur') }} °C: larm över 35 °C efter 10 min. Ackumulatortank {{ states('sensor.varmepump_temperature') }} °C: larm under 20 eller över 55 °C efter 10 min.
 
       - name: diagnostics_offline_alerts
         unique_id: diagnostics_offline_alerts

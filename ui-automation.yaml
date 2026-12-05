@@ -34,8 +34,10 @@ views:
         state_color: true
       - type: entities
         entities:
-          - automation.elvarme_friggebod
-        title: Friggebod elvärme högfukt
+          - automation.friggebod_klimatstyrning
+          - automation.friggebod_klimatlarm
+          - automation.friggebod_mogelvarning
+        title: Friggebod Klimatstyrning
         show_header_toggle: true
         state_color: true
       - type: entities
@@ -107,7 +109,7 @@ views:
         state_color: true
       - type: entities
         entities:
-          - automation.friggebod_temperaturlarm
+          - automation.friggebod_klimatlarm
         title: Larm friggebod
         show_header_toggle: true
         state_color: true
@@ -190,6 +192,7 @@ views:
       - type: entities
         entities:
           - automation.forrad_klimatlarm
+          - automation.friggebod_klimatlarm
           - automation.frys_temperaturlarm
           - automation.kyl_temperaturlarm
         title: Larm temperatur

@@ -83,9 +83,9 @@ input_number:
     mode: box
     initial: 750
 
-  # Används även av Garage.
+  # Används även av Garage och Friggebod.
   forrad_elpris:
-    name: Elpris förråd/garage
+    name: Elpris förråd/garage/friggebod
     min: 0
     max: 10
     step: 0.1
@@ -270,6 +270,12 @@ automation:
         rh_on_entity: input_number.forrad_rh_till
         rh_off_entity: input_number.forrad_rh_fran
         status_entity: input_text.forrad_klimat_status
+        # Fysiska givare: styr inte på gamla värden
+        source_entities:
+          - sensor.timmerflotte_temp_hmd_sensor_temperatur
+          - sensor.timmerflotte_temp_hmd_sensor_luftfuktighet
+        backup_entities:
+          - sensor.forrad_backup_temperature
         temp_hysteresis: 1.5
         min_on_minutes: 15
         min_off_minutes: 5
@@ -279,7 +285,7 @@ automation:
         pause_state: "Online"
 
   # Larm: för kallt, värmen räcker inte, för varmt, för fuktigt.
-  # (Givare som slutar rapportera larmas redan av sensor_reading_missing.yaml.)
+  # (Givare som slutar rapportera larmas av sensor_reading_missing.yaml.)
   - alias: Förråd – klimatlarm
     id: forrad_klimatlarm
     mode: queued

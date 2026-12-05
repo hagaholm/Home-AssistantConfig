@@ -251,13 +251,17 @@ automation:
         rh_on_entity: input_number.garage_rh_till
         rh_off_entity: input_number.garage_rh_fran
         status_entity: input_text.garage_klimat_status
+        # Fysiska givare: styr inte på gamla värden
+        source_entities:
+          - sensor.garage_temperature
+          - sensor.garage_humidity
         temp_hysteresis: 1.0
         # Kompressorskydd och jämn temperatur
         min_on_minutes: 20
         min_off_minutes: 10
         fallback_outdoor_temp: 0
 
-  # Larm. (Givare som slutar rapportera larmas redan av sensor_reading_missing.yaml.)
+  # Larm. (Givare som slutar rapportera larmas av sensor_reading_missing.yaml.)
   - alias: Garage – klimatlarm
     id: garage_klimatlarm
     mode: queued

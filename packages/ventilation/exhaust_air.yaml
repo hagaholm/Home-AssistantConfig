@@ -1,0 +1,225 @@
+####################################################
+#                                                  #
+#   VENTILATION - UTGÅENDE LUFT FÖRE VÄRMEVÄXLAREN #
+#                                                  #
+####################################################
+# BESKRIVNING:
+# ESP32 + BME680 (esphome-web-37a3e8) sitter sedan 2026-12-05 i
+# aggregatets utgående luft FÖRE värmeväxlaren, alltså i frånluften:
+# blandad luft från huset innan den kylts av.
+#   - temperatur, RH, absolut fukt och fukttillskott mot ute
+#   - luftkvalitet i % av husets normala (senaste 7 dygnen)
+#   - larm när luftkvaliteten avviker nedåt mer än normalt
+#
+# LUFTKVALITET:
+#   luftvärde = ln(gasresistans) + 0,04 * RH   (fuktkompenserat, högre = renare)
+#   medel 15 min -> loggas var 5:e minut när aggregatet går
+#   -> medel och spridning över 7 dygn = "normalt"
+#   luftkvalitet % = 100 * e^(nu - normalt)     (100 = som vanligt)
+# Värdet är relativt, inte ett certifierat luftkvalitetsindex.
+# Visas först efter ca 2 dygns historik (age_coverage_ratio >= 0,3).
+#
+# LÄSER:
+# - sensor.esphome_web_37a3e8_temperatur / _luftfuktighet / _gasresistans
+# - sensor.ute, sensor.ute_friggebod_humidity, sensor.franluft
+# - switch.ventilationsaggregat
+#
+
+input_number:
+  ventilation_luft_avvikelse_sigma:
+    name: Luftkvalitet larm - avvikelse (standardavvikelser)
+    min: 1.5
+    max: 6
+    step: 0.5
+    initial: 3
+    mode: box
+    icon: mdi:sigma
+  ventilation_luft_avvikelse_procent:
+    name: Luftkvalitet larm - minsta försämring
+    min: 5
+    max: 70
+    step: 5
+    initial: 25
+    unit_of_measurement: "%"
+    mode: box
+    icon: mdi:percent
+
+sensor:
+  - platform: statistics
+    name: "Ventilation luftvärde medel 15 min"
+    unique_id: ventilation_luftvarde_medel_15_min
+    entity_id: sensor.ventilation_luftvarde_momentant
+    state_characteristic: mean
+    sampling_size: 100
+    max_age:
+      minutes: 15
+    precision: 4
+
+  - platform: statistics
+    name: "Ventilation luftvärde normalt"
+    unique_id: ventilation_luftvarde_normalt
+    entity_id: sensor.ventilation_luftvarde_logg
+    state_characteristic: mean
+    sampling_size: 2100
+    max_age:
+      days: 7
+    precision: 4
+
+  - platform: statistics
+    name: "Ventilation luftvärde spridning"
+    unique_id: ventilation_luftvarde_spridning
+    entity_id: sensor.ventilation_luftvarde_logg
+    state_characteristic: standard_deviation
+    sampling_size: 2100
+    max_age:
+      days: 7
+    precision: 4
+
+template:
+  # Loggpunkter för "normalt": bara när aggregatet går
+  - trigger:
+      - platform: time_pattern
+        minutes: "/5"
+    condition:
+      - condition: state
+        entity_id: switch.ventilationsaggregat
+        state: "on"
+      - condition: template
+        value_template: "{{ states('sensor.ventilation_luftvarde_medel_15_min') | is_number }}"
+    sensor:
+      - name: "Ventilation luftvärde logg"
+        unique_id: ventilation_luftvarde_logg
+        state_class: measurement
+        state: "{{ states('sensor.ventilation_luftvarde_medel_15_min') | float | round(4) }}"
+
+  - sensor:
+      - name: "Ventilation luftvärde momentant"
+        unique_id: ventilation_luftvarde_momentant
+        state_class: measurement
+        icon: mdi:air-filter
+        availability: >-
+          {{ states('sensor.esphome_web_37a3e8_gasresistans') | float(0) > 0
+             and states('sensor.esphome_web_37a3e8_luftfuktighet') | is_number }}
+        state: >-
+          {{ (states('sensor.esphome_web_37a3e8_gasresistans') | float | log
+              + 0.04 * states('sensor.esphome_web_37a3e8_luftfuktighet') | float) | round(4) }}
+
+      - name: "Ventilation luftkvalitet"
+        unique_id: ventilation_luftkvalitet
+        unit_of_measurement: "%"
+        state_class: measurement
+        icon: mdi:air-filter
+        availability: >-
+          {{ states('sensor.ventilation_luftvarde_medel_15_min') | is_number
+             and states('sensor.ventilation_luftvarde_normalt') | is_number
+             and states('sensor.ventilation_luftvarde_spridning') | is_number
+             and state_attr('sensor.ventilation_luftvarde_normalt', 'age_coverage_ratio') | float(0) >= 0.3 }}
+        state: >-
+          {{ (100 * e ** (states('sensor.ventilation_luftvarde_medel_15_min') | float
+              - states('sensor.ventilation_luftvarde_normalt') | float)) | round(0) }}
+        attributes:
+          avvikelse_sigma: >-
+            {% set nu = states('sensor.ventilation_luftvarde_medel_15_min') | float(none) %}
+            {% set normal = states('sensor.ventilation_luftvarde_normalt') | float(none) %}
+            {% set s = states('sensor.ventilation_luftvarde_spridning') | float(none) %}
+            {{ ((nu - normal) / max(s, 0.05)) | round(1) if nu is number and normal is number and s is number else none }}
+          bedomning: >-
+            {% set nu = states('sensor.ventilation_luftvarde_medel_15_min') | float(none) %}
+            {% set normal = states('sensor.ventilation_luftvarde_normalt') | float(none) %}
+            {% if nu is not number or normal is not number %}Samlar data
+            {% else %}
+              {% set q = 100 * e ** (nu - normal) %}
+              {% if q >= 115 %}Renare än normalt
+              {% elif q >= 85 %}Normalt
+              {% elif q >= 65 %}Sämre än normalt
+              {% else %}Mycket sämre än normalt{% endif %}
+            {% endif %}
+
+      - name: "Ventilation utgående temperatur"
+        unique_id: ventilation_utgaende_temperatur
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        availability: "{{ states('sensor.esphome_web_37a3e8_temperatur') | is_number }}"
+        state: "{{ states('sensor.esphome_web_37a3e8_temperatur') | float | round(1) }}"
+        attributes:
+          # Kontroll mot 1-wire-givaren i frånluften (bör ligga nära 0)
+          diff_mot_franluft: >-
+            {% set a = states('sensor.esphome_web_37a3e8_temperatur') | float(none) %}
+            {% set b = states('sensor.franluft') | float(none) %}
+            {{ (a - b) | round(1) if a is number and b is number else none }}
+
+      - name: "Ventilation utgående luftfuktighet"
+        unique_id: ventilation_utgaende_luftfuktighet
+        unit_of_measurement: "%"
+        device_class: humidity
+        state_class: measurement
+        availability: "{{ states('sensor.esphome_web_37a3e8_luftfuktighet') | is_number }}"
+        state: "{{ states('sensor.esphome_web_37a3e8_luftfuktighet') | float | round(1) }}"
+
+      - name: "Ventilation utgående absolut fukt"
+        unique_id: ventilation_utgaende_absolut_fukt
+        unit_of_measurement: "g/m³"
+        state_class: measurement
+        icon: mdi:water
+        availability: >-
+          {{ states('sensor.esphome_web_37a3e8_temperatur') | is_number
+             and states('sensor.esphome_web_37a3e8_luftfuktighet') | is_number }}
+        state: >-
+          {% set t = states('sensor.esphome_web_37a3e8_temperatur') | float %}
+          {% set rh = states('sensor.esphome_web_37a3e8_luftfuktighet') | float %}
+          {{ (6.112 * e ** (17.67 * t / (t + 243.5)) * rh * 2.1674 / (273.15 + t)) | round(2) }}
+
+      - name: "Ventilation fukttillskott"
+        unique_id: ventilation_fukttillskott
+        unit_of_measurement: "g/m³"
+        state_class: measurement
+        icon: mdi:water-plus
+        availability: >-
+          {{ states('sensor.esphome_web_37a3e8_temperatur') | is_number
+             and states('sensor.esphome_web_37a3e8_luftfuktighet') | is_number
+             and states('sensor.ute') | is_number
+             and states('sensor.ute_friggebod_humidity') | is_number }}
+        state: >-
+          {% set t = states('sensor.esphome_web_37a3e8_temperatur') | float %}
+          {% set rh = states('sensor.esphome_web_37a3e8_luftfuktighet') | float %}
+          {% set tu = states('sensor.ute') | float %}
+          {% set rhu = states('sensor.ute_friggebod_humidity') | float %}
+          {% set inne = 6.112 * e ** (17.67 * t / (t + 243.5)) * rh * 2.1674 / (273.15 + t) %}
+          {% set ute = 6.112 * e ** (17.67 * tu / (tu + 243.5)) * rhu * 2.1674 / (273.15 + tu) %}
+          {{ (inne - ute) | round(2) }}
+
+  - binary_sensor:
+      - name: "Ventilation luftkvalitet avvikelse"
+        unique_id: ventilation_luftkvalitet_avvikelse
+        device_class: problem
+        delay_on: "00:15:00"
+        delay_off: "00:15:00"
+        availability: "{{ states('sensor.ventilation_luftkvalitet') | is_number }}"
+        state: >-
+          {% set q = states('sensor.ventilation_luftkvalitet') | float(100) %}
+          {% set z = state_attr('sensor.ventilation_luftkvalitet', 'avvikelse_sigma') | float(0) %}
+          {{ is_state('switch.ventilationsaggregat', 'on')
+             and z <= -(states('input_number.ventilation_luft_avvikelse_sigma') | float(3))
+             and q <= 100 - states('input_number.ventilation_luft_avvikelse_procent') | float(25) }}
+
+automation:
+  - id: ventilation_luftkvalitet_larm
+    alias: Ventilation luftkvalitet larm
+    description: Notis när luftkvaliteten i utgående luft är sämre än normalt.
+    mode: single
+    trigger:
+      - platform: state
+        entity_id: binary_sensor.ventilation_luftkvalitet_avvikelse
+        from: "off"
+        to: "on"
+    action:
+      - service: notify.mobile_app_sm_a528b
+        data:
+          title: Luftkvalitet
+          message: >-
+            Luften i huset är sämre än normalt: {{ states('sensor.ventilation_luftkvalitet') }} %
+            av normalvärdet ({{ state_attr('sensor.ventilation_luftkvalitet', 'avvikelse_sigma') }} standardavvikelser),
+            fukt {{ states('sensor.ventilation_utgaende_luftfuktighet') }} %.
+      # Högst en notis var tredje timme
+      - delay: "03:00:00"

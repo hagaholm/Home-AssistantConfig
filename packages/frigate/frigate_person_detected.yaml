@@ -481,16 +481,16 @@ automation:
               - service: light.turn_on
                 target:
                   entity_id: light.kamera9_stralkastare
-  - alias: Cam8 Person Spotlight Borta Sover
-    id: cam8_person_spotlight_borta_sover
+  - alias: Cam8 Person Spotlight Low Light
+    id: cam8_person_spotlight_low_light
     mode: restart
     trigger:
       - platform: state
-        entity_id: binary_sensor.cam8_person_occupancy
+        entity_id: binary_sensor.stralkastare_kam8_person_occupancy
         to: 'on'
         id: person_detected
       - platform: state
-        entity_id: binary_sensor.cam8_person_occupancy
+        entity_id: binary_sensor.stralkastare_kam8_person_occupancy
         to: 'off'
         for: '00:00:10'
         id: person_cleared
@@ -499,9 +499,6 @@ automation:
         below: input_number.ljusstyrka_40
         for: '00:02:00'
         id: dark
-      - platform: state
-        entity_id: input_select.home_status
-        id: home_status_changed
       - platform: homeassistant
         event: start
         id: startup
@@ -516,50 +513,25 @@ automation:
                   entity_id: light.kamera8_stralkastare
           - conditions:
               - condition: state
-                entity_id: binary_sensor.cam8_person_occupancy
+                entity_id: binary_sensor.stralkastare_kam8_person_occupancy
                 state: 'on'
               - condition: numeric_state
                 entity_id: sensor.ljusstyrka
                 below: input_number.ljusstyrka_40
-              - condition: or
-                conditions:
-                  - condition: state
-                    entity_id: input_select.home_status
-                    state: 'Borta'
-                  - condition: state
-                    entity_id: input_select.home_status
-                    state: 'Sover'
             sequence:
               - service: light.turn_on
                 target:
                   entity_id: light.kamera8_stralkastare
-          - conditions:
-              - condition: trigger
-                id: home_status_changed
-              - condition: not
-                conditions:
-                  - condition: or
-                    conditions:
-                      - condition: state
-                        entity_id: input_select.home_status
-                        state: 'Borta'
-                      - condition: state
-                        entity_id: input_select.home_status
-                        state: 'Sover'
-            sequence:
-              - service: light.turn_off
-                target:
-                  entity_id: light.kamera8_stralkastare
-  - alias: Cam10 Person Spotlight Borta Sover
-    id: cam10_person_spotlight_borta_sover
+  - alias: Cam10 Person Spotlight Low Light
+    id: cam10_person_spotlight_low_light
     mode: restart
     trigger:
       - platform: state
-        entity_id: binary_sensor.cam10_person_occupancy
+        entity_id: binary_sensor.stralkastare_kam10_person_occupancy
         to: 'on'
         id: person_detected
       - platform: state
-        entity_id: binary_sensor.cam10_person_occupancy
+        entity_id: binary_sensor.stralkastare_kam10_person_occupancy
         to: 'off'
         for: '00:00:10'
         id: person_cleared
@@ -568,9 +540,6 @@ automation:
         below: input_number.ljusstyrka_40
         for: '00:02:00'
         id: dark
-      - platform: state
-        entity_id: input_select.home_status
-        id: home_status_changed
       - platform: homeassistant
         event: start
         id: startup
@@ -585,37 +554,12 @@ automation:
                   entity_id: light.kamera10_stralkastare
           - conditions:
               - condition: state
-                entity_id: binary_sensor.cam10_person_occupancy
+                entity_id: binary_sensor.stralkastare_kam10_person_occupancy
                 state: 'on'
               - condition: numeric_state
                 entity_id: sensor.ljusstyrka
                 below: input_number.ljusstyrka_40
-              - condition: or
-                conditions:
-                  - condition: state
-                    entity_id: input_select.home_status
-                    state: 'Borta'
-                  - condition: state
-                    entity_id: input_select.home_status
-                    state: 'Sover'
             sequence:
               - service: light.turn_on
-                target:
-                  entity_id: light.kamera10_stralkastare
-          - conditions:
-              - condition: trigger
-                id: home_status_changed
-              - condition: not
-                conditions:
-                  - condition: or
-                    conditions:
-                      - condition: state
-                        entity_id: input_select.home_status
-                        state: 'Borta'
-                      - condition: state
-                        entity_id: input_select.home_status
-                        state: 'Sover'
-            sequence:
-              - service: light.turn_off
                 target:
                   entity_id: light.kamera10_stralkastare

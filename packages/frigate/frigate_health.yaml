@@ -1,0 +1,509 @@
+####################################################
+# FRIGATE HEALTH
+# Övervakar Frigates hälsa och varnar när något är fel.
+####################################################
+#
+# Källor:
+# - Frigates API: http://192.168.1.9:5000/api/stats (REST, var 60:e sekund).
+#   Integrationen exponerar INTE connection_quality, stalls och omkopplingar
+#   som entiteter, därför hämtas de här.
+# - Frigate-integrationens entiteter: sensor.camX_camera_fps, sensor.camX_skipped_fps,
+#   sensor.frigate_coral_inference_speed, sensor.frigate_status.
+# - Övervakningsbrytare: input_boolean.monitor_node_kamera_X (on = övervakas).
+#
+# BESKRIVNING:
+# - REST-sensorer med anslutningskvalitet, stalls och omkopplingar per kamera,
+#   Frigates uppetid och ledigt lagringsutrymme.
+# - En hälsosensor per kamera och en övergripande (OK / Varning / Fel).
+# - Sex automationer som skickar notis till notify.mobile_app_sm_a528b.
+# - Huvudbrytare input_boolean.frigate_health_alerts stänger av alla notiser.
+#
+# Gränsvärden (ändra i triggers nedan):
+# - Kamera-fps under 3 i 2 minuter.
+# - Inferenstid över 25 ms i 5 minuter.
+# - Hoppade bildrutor (skipped_fps) över 0 i 5 minuter.
+# - Frigate-status otillgänglig (unavailable/unknown) i 3 minuter.
+# - Fler än 3 stalls eller omkopplingar senaste timmen per kamera.
+# - Ingen persondetektering på 7 dygn (kontrolleras 09:00).
+
+input_boolean:
+  frigate_health_alerts:
+    name: Frigate hälsonotiser
+    icon: mdi:bell-cog-outline
+    initial: true
+
+rest:
+  - resource: http://192.168.1.9:5000/api/stats
+    scan_interval: 60
+    timeout: 10
+    sensor:
+      - name: frigate_uptime_seconds
+        unique_id: frigate_uptime_seconds
+        value_template: "{{ value_json.service.uptime }}"
+        unit_of_measurement: s
+        device_class: duration
+        state_class: measurement
+
+      - name: frigate_recordings_free_percent
+        unique_id: frigate_recordings_free_percent
+        value_template: >-
+          {% set s = value_json.service.storage['/media/frigate/recordings'] %}
+          {{ (s.free / s.total * 100) | round(1) }}
+        unit_of_measurement: "%"
+        state_class: measurement
+
+      # Kamera 5
+      - name: frigate_cam5_connection_quality
+        unique_id: frigate_cam5_connection_quality
+        value_template: "{{ value_json.cameras.cam5.connection_quality }}"
+      - name: frigate_cam5_stalls_last_hour
+        unique_id: frigate_cam5_stalls_last_hour
+        value_template: "{{ value_json.cameras.cam5.stalls_last_hour }}"
+        state_class: measurement
+      - name: frigate_cam5_reconnects_last_hour
+        unique_id: frigate_cam5_reconnects_last_hour
+        value_template: "{{ value_json.cameras.cam5.reconnects_last_hour }}"
+        state_class: measurement
+
+      # Kamera 6
+      - name: frigate_cam6_connection_quality
+        unique_id: frigate_cam6_connection_quality
+        value_template: "{{ value_json.cameras.cam6.connection_quality }}"
+      - name: frigate_cam6_stalls_last_hour
+        unique_id: frigate_cam6_stalls_last_hour
+        value_template: "{{ value_json.cameras.cam6.stalls_last_hour }}"
+        state_class: measurement
+      - name: frigate_cam6_reconnects_last_hour
+        unique_id: frigate_cam6_reconnects_last_hour
+        value_template: "{{ value_json.cameras.cam6.reconnects_last_hour }}"
+        state_class: measurement
+
+      # Kamera 8
+      - name: frigate_cam8_connection_quality
+        unique_id: frigate_cam8_connection_quality
+        value_template: "{{ value_json.cameras.cam8.connection_quality }}"
+      - name: frigate_cam8_stalls_last_hour
+        unique_id: frigate_cam8_stalls_last_hour
+        value_template: "{{ value_json.cameras.cam8.stalls_last_hour }}"
+        state_class: measurement
+      - name: frigate_cam8_reconnects_last_hour
+        unique_id: frigate_cam8_reconnects_last_hour
+        value_template: "{{ value_json.cameras.cam8.reconnects_last_hour }}"
+        state_class: measurement
+
+      # Kamera 9
+      - name: frigate_cam9_connection_quality
+        unique_id: frigate_cam9_connection_quality
+        value_template: "{{ value_json.cameras.cam9.connection_quality }}"
+      - name: frigate_cam9_stalls_last_hour
+        unique_id: frigate_cam9_stalls_last_hour
+        value_template: "{{ value_json.cameras.cam9.stalls_last_hour }}"
+        state_class: measurement
+      - name: frigate_cam9_reconnects_last_hour
+        unique_id: frigate_cam9_reconnects_last_hour
+        value_template: "{{ value_json.cameras.cam9.reconnects_last_hour }}"
+        state_class: measurement
+
+      # Kamera 10
+      - name: frigate_cam10_connection_quality
+        unique_id: frigate_cam10_connection_quality
+        value_template: "{{ value_json.cameras.cam10.connection_quality }}"
+      - name: frigate_cam10_stalls_last_hour
+        unique_id: frigate_cam10_stalls_last_hour
+        value_template: "{{ value_json.cameras.cam10.stalls_last_hour }}"
+        state_class: measurement
+      - name: frigate_cam10_reconnects_last_hour
+        unique_id: frigate_cam10_reconnects_last_hour
+        value_template: "{{ value_json.cameras.cam10.reconnects_last_hour }}"
+        state_class: measurement
+
+template:
+  - sensor:
+      # Hälsa per kamera: Fel = ingen ström eller oanvändbar anslutning,
+      # Varning = dålig anslutning, hoppade bildrutor eller många stalls.
+      - name: frigate_health_cam5
+        unique_id: frigate_health_cam5
+        icon: mdi:cctv
+        state: >-
+          {% set fps = states('sensor.cam5_camera_fps') %}
+          {% set q = states('sensor.frigate_cam5_connection_quality') %}
+          {% if fps in ['unavailable', 'unknown'] or fps | float(0) < 3 or q == 'unusable' %}Fel
+          {% elif q == 'poor' or states('sensor.cam5_skipped_fps') | float(0) > 0 or states('sensor.frigate_cam5_stalls_last_hour') | int(0) > 3 or states('sensor.frigate_cam5_reconnects_last_hour') | int(0) > 3 %}Varning
+          {% else %}OK{% endif %}
+        attributes:
+          fps: "{{ states('sensor.cam5_camera_fps') }}"
+          skipped_fps: "{{ states('sensor.cam5_skipped_fps') }}"
+          connection_quality: "{{ states('sensor.frigate_cam5_connection_quality') }}"
+          stalls_last_hour: "{{ states('sensor.frigate_cam5_stalls_last_hour') }}"
+          reconnects_last_hour: "{{ states('sensor.frigate_cam5_reconnects_last_hour') }}"
+
+      - name: frigate_health_cam6
+        unique_id: frigate_health_cam6
+        icon: mdi:cctv
+        state: >-
+          {% set fps = states('sensor.cam6_camera_fps') %}
+          {% set q = states('sensor.frigate_cam6_connection_quality') %}
+          {% if fps in ['unavailable', 'unknown'] or fps | float(0) < 3 or q == 'unusable' %}Fel
+          {% elif q == 'poor' or states('sensor.cam6_skipped_fps') | float(0) > 0 or states('sensor.frigate_cam6_stalls_last_hour') | int(0) > 3 or states('sensor.frigate_cam6_reconnects_last_hour') | int(0) > 3 %}Varning
+          {% else %}OK{% endif %}
+        attributes:
+          fps: "{{ states('sensor.cam6_camera_fps') }}"
+          skipped_fps: "{{ states('sensor.cam6_skipped_fps') }}"
+          connection_quality: "{{ states('sensor.frigate_cam6_connection_quality') }}"
+          stalls_last_hour: "{{ states('sensor.frigate_cam6_stalls_last_hour') }}"
+          reconnects_last_hour: "{{ states('sensor.frigate_cam6_reconnects_last_hour') }}"
+
+      - name: frigate_health_cam8
+        unique_id: frigate_health_cam8
+        icon: mdi:cctv
+        state: >-
+          {% set fps = states('sensor.cam8_camera_fps') %}
+          {% set q = states('sensor.frigate_cam8_connection_quality') %}
+          {% if fps in ['unavailable', 'unknown'] or fps | float(0) < 3 or q == 'unusable' %}Fel
+          {% elif q == 'poor' or states('sensor.cam8_skipped_fps') | float(0) > 0 or states('sensor.frigate_cam8_stalls_last_hour') | int(0) > 3 or states('sensor.frigate_cam8_reconnects_last_hour') | int(0) > 3 %}Varning
+          {% else %}OK{% endif %}
+        attributes:
+          fps: "{{ states('sensor.cam8_camera_fps') }}"
+          skipped_fps: "{{ states('sensor.cam8_skipped_fps') }}"
+          connection_quality: "{{ states('sensor.frigate_cam8_connection_quality') }}"
+          stalls_last_hour: "{{ states('sensor.frigate_cam8_stalls_last_hour') }}"
+          reconnects_last_hour: "{{ states('sensor.frigate_cam8_reconnects_last_hour') }}"
+
+      - name: frigate_health_cam9
+        unique_id: frigate_health_cam9
+        icon: mdi:cctv
+        state: >-
+          {% set fps = states('sensor.cam9_camera_fps') %}
+          {% set q = states('sensor.frigate_cam9_connection_quality') %}
+          {% if fps in ['unavailable', 'unknown'] or fps | float(0) < 3 or q == 'unusable' %}Fel
+          {% elif q == 'poor' or states('sensor.cam9_skipped_fps') | float(0) > 0 or states('sensor.frigate_cam9_stalls_last_hour') | int(0) > 3 or states('sensor.frigate_cam9_reconnects_last_hour') | int(0) > 3 %}Varning
+          {% else %}OK{% endif %}
+        attributes:
+          fps: "{{ states('sensor.cam9_camera_fps') }}"
+          skipped_fps: "{{ states('sensor.cam9_skipped_fps') }}"
+          connection_quality: "{{ states('sensor.frigate_cam9_connection_quality') }}"
+          stalls_last_hour: "{{ states('sensor.frigate_cam9_stalls_last_hour') }}"
+          reconnects_last_hour: "{{ states('sensor.frigate_cam9_reconnects_last_hour') }}"
+
+      - name: frigate_health_cam10
+        unique_id: frigate_health_cam10
+        icon: mdi:cctv
+        state: >-
+          {% set fps = states('sensor.cam10_camera_fps') %}
+          {% set q = states('sensor.frigate_cam10_connection_quality') %}
+          {% if fps in ['unavailable', 'unknown'] or fps | float(0) < 3 or q == 'unusable' %}Fel
+          {% elif q == 'poor' or states('sensor.cam10_skipped_fps') | float(0) > 0 or states('sensor.frigate_cam10_stalls_last_hour') | int(0) > 3 or states('sensor.frigate_cam10_reconnects_last_hour') | int(0) > 3 %}Varning
+          {% else %}OK{% endif %}
+        attributes:
+          fps: "{{ states('sensor.cam10_camera_fps') }}"
+          skipped_fps: "{{ states('sensor.cam10_skipped_fps') }}"
+          connection_quality: "{{ states('sensor.frigate_cam10_connection_quality') }}"
+          stalls_last_hour: "{{ states('sensor.frigate_cam10_stalls_last_hour') }}"
+          reconnects_last_hour: "{{ states('sensor.frigate_cam10_reconnects_last_hour') }}"
+
+      # Övergripande hälsa för Frigate: server, detektor och alla kameror.
+      - name: diagnostics_frigate_health
+        unique_id: diagnostics_frigate_health
+        icon: >-
+          {% if this.state == 'OK' %}mdi:heart-pulse
+          {% elif this.state == 'Varning' %}mdi:alert-outline
+          {% else %}mdi:alert-circle-outline{% endif %}
+        state: >-
+          {% set cams = [
+            states('sensor.frigate_health_cam5'), states('sensor.frigate_health_cam6'),
+            states('sensor.frigate_health_cam8'), states('sensor.frigate_health_cam9'),
+            states('sensor.frigate_health_cam10')
+          ] %}
+          {% set inference = states('sensor.frigate_coral_inference_speed') | float(0) %}
+          {% if states('sensor.frigate_status') in ['unavailable', 'unknown'] or 'Fel' in cams %}Fel
+          {% elif 'Varning' in cams or inference > 25 or states('sensor.frigate_recordings_free_percent') | float(100) < 10 %}Varning
+          {% else %}OK{% endif %}
+        attributes:
+          reason: >-
+            {% set names = {'5': 'Kamera 5', '6': 'Kamera 6', '8': 'Kamera 8', '9': 'Kamera 9', '10': 'Kamera 10'} %}
+            {% set ns = namespace(fel=[], varning=[]) %}
+            {% for n, name in names.items() %}
+              {% set s = states('sensor.frigate_health_cam' ~ n) %}
+              {% if s == 'Fel' %}{% set ns.fel = ns.fel + [name] %}{% elif s == 'Varning' %}{% set ns.varning = ns.varning + [name] %}{% endif %}
+            {% endfor %}
+            {% if states('sensor.frigate_status') in ['unavailable', 'unknown'] %}Frigate rapporterar status {{ states('sensor.frigate_status') }}
+            {% elif ns.fel %}Fel på: {{ ns.fel | join(', ') }}
+            {% elif ns.varning %}Varning på: {{ ns.varning | join(', ') }}
+            {% elif states('sensor.frigate_coral_inference_speed') | float(0) > 25 %}Coralens inferenstid är {{ states('sensor.frigate_coral_inference_speed') }} ms (gräns 25)
+            {% elif states('sensor.frigate_recordings_free_percent') | float(100) < 10 %}Mindre än 10 % ledigt inspelningsutrymme
+            {% else %}Frigate, detektorn och alla kameror fungerar normalt{% endif %}
+          inference_ms: "{{ states('sensor.frigate_coral_inference_speed') }}"
+          recordings_free_percent: "{{ states('sensor.frigate_recordings_free_percent') }}"
+          uptime_seconds: "{{ states('sensor.frigate_uptime_seconds') }}"
+
+automation:
+  # 1. Kamera tappar ström (fps under 3 i 2 minuter)
+  - id: frigate_health_camera_fps_low
+    alias: Frigate hälsa - Kamera tappar bildfrekvens
+    description: Notis när en kameras bildfrekvens ligger under 3 fps i 2 minuter.
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.cam5_camera_fps
+        below: 3
+        for: "00:02:00"
+        id: "5"
+      - trigger: numeric_state
+        entity_id: sensor.cam6_camera_fps
+        below: 3
+        for: "00:02:00"
+        id: "6"
+      - trigger: numeric_state
+        entity_id: sensor.cam8_camera_fps
+        below: 3
+        for: "00:02:00"
+        id: "8"
+      - trigger: numeric_state
+        entity_id: sensor.cam9_camera_fps
+        below: 3
+        for: "00:02:00"
+        id: "9"
+      - trigger: numeric_state
+        entity_id: sensor.cam10_camera_fps
+        below: 3
+        for: "00:02:00"
+        id: "10"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.frigate_health_alerts
+        state: "on"
+      - condition: template
+        value_template: "{{ is_state('input_boolean.monitor_node_kamera_' ~ trigger.id, 'on') }}"
+    actions:
+      - action: notify.mobile_app_sm_a528b
+        data:
+          title: "Frigate: kamera tappar bild"
+          message: >-
+            Kamera {{ trigger.id }} ger bara {{ trigger.to_state.state }} fps (ska vara 5)
+            sedan minst 2 minuter. Anslutning: {{ states('sensor.frigate_cam' ~ trigger.id ~ '_connection_quality') }}.
+          data:
+            tag: "frigate_health_fps_{{ trigger.id }}"
+    mode: parallel
+    max: 5
+
+  # 2. Detektorn överbelastad (inferenstid eller hoppade bildrutor)
+  - id: frigate_health_detector_overload
+    alias: Frigate hälsa - Detektorn överbelastad
+    description: Notis när inferenstiden ligger över 25 ms eller en kamera hoppar över bildrutor i 5 minuter.
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.frigate_coral_inference_speed
+        above: 25
+        for: "00:05:00"
+        id: inference
+      - trigger: numeric_state
+        entity_id: sensor.cam5_skipped_fps
+        above: 0
+        for: "00:05:00"
+        id: "5"
+      - trigger: numeric_state
+        entity_id: sensor.cam6_skipped_fps
+        above: 0
+        for: "00:05:00"
+        id: "6"
+      - trigger: numeric_state
+        entity_id: sensor.cam8_skipped_fps
+        above: 0
+        for: "00:05:00"
+        id: "8"
+      - trigger: numeric_state
+        entity_id: sensor.cam9_skipped_fps
+        above: 0
+        for: "00:05:00"
+        id: "9"
+      - trigger: numeric_state
+        entity_id: sensor.cam10_skipped_fps
+        above: 0
+        for: "00:05:00"
+        id: "10"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.frigate_health_alerts
+        state: "on"
+    actions:
+      - action: notify.mobile_app_sm_a528b
+        data:
+          title: "Frigate: detektorn överbelastad"
+          message: >-
+            {% if trigger.id == 'inference' %}Coralens inferenstid är {{ trigger.to_state.state }} ms sedan minst 5 minuter (gräns 25 ms).
+            {% else %}Kamera {{ trigger.id }} hoppar över {{ trigger.to_state.state }} bildrutor per sekund sedan minst 5 minuter.{% endif %}
+          data:
+            tag: "frigate_health_detector_{{ trigger.id }}"
+    mode: parallel
+    max: 6
+
+  # 3. Frigate nere
+  - id: frigate_health_frigate_down
+    alias: Frigate hälsa - Frigate nere
+    description: Notis när Frigates status är otillgänglig i 3 minuter, och en återställningsnotis.
+    triggers:
+      - trigger: template
+        value_template: "{{ states('sensor.frigate_status') in ['unavailable', 'unknown'] }}"
+        for: "00:03:00"
+        id: down
+      - trigger: template
+        value_template: "{{ states('sensor.frigate_status') not in ['unavailable', 'unknown'] }}"
+        for: "00:02:00"
+        id: up
+    conditions:
+      - condition: state
+        entity_id: input_boolean.frigate_health_alerts
+        state: "on"
+    actions:
+      - choose:
+          - conditions:
+              - condition: trigger
+                id: down
+            sequence:
+              - action: notify.mobile_app_sm_a528b
+                data:
+                  title: "Frigate är nere"
+                  message: "Frigate rapporterar status {{ states('sensor.frigate_status') }} sedan minst 3 minuter. Kamerorna spelar inte in och inga personer upptäcks."
+                  data:
+                    tag: frigate_health_down
+          - conditions:
+              - condition: trigger
+                id: up
+              - condition: template
+                value_template: >-
+                  {{ (as_timestamp(now()) - as_timestamp(this.attributes.last_triggered or 0)) < 86400 }}
+            sequence:
+              - action: notify.mobile_app_sm_a528b
+                data:
+                  title: "Frigate fungerar igen"
+                  message: "Frigate rapporterar status {{ states('sensor.frigate_status') }}."
+                  data:
+                    tag: frigate_health_down
+    mode: queued
+    max: 3
+
+  # 4. Instabil länk (wifi): många stalls eller omkopplingar per timme
+  - id: frigate_health_unstable_link
+    alias: Frigate hälsa - Instabil kameraanslutning
+    description: Notis när en kamera har fler än 3 stalls eller omkopplingar senaste timmen.
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.frigate_cam5_stalls_last_hour
+        above: 3
+        id: "5"
+      - trigger: numeric_state
+        entity_id: sensor.frigate_cam5_reconnects_last_hour
+        above: 3
+        id: "5"
+      - trigger: numeric_state
+        entity_id: sensor.frigate_cam6_stalls_last_hour
+        above: 3
+        id: "6"
+      - trigger: numeric_state
+        entity_id: sensor.frigate_cam6_reconnects_last_hour
+        above: 3
+        id: "6"
+      - trigger: numeric_state
+        entity_id: sensor.frigate_cam8_stalls_last_hour
+        above: 3
+        id: "8"
+      - trigger: numeric_state
+        entity_id: sensor.frigate_cam8_reconnects_last_hour
+        above: 3
+        id: "8"
+      - trigger: numeric_state
+        entity_id: sensor.frigate_cam9_stalls_last_hour
+        above: 3
+        id: "9"
+      - trigger: numeric_state
+        entity_id: sensor.frigate_cam9_reconnects_last_hour
+        above: 3
+        id: "9"
+      - trigger: numeric_state
+        entity_id: sensor.frigate_cam10_stalls_last_hour
+        above: 3
+        id: "10"
+      - trigger: numeric_state
+        entity_id: sensor.frigate_cam10_reconnects_last_hour
+        above: 3
+        id: "10"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.frigate_health_alerts
+        state: "on"
+      - condition: template
+        value_template: "{{ is_state('input_boolean.monitor_node_kamera_' ~ trigger.id, 'on') }}"
+    actions:
+      - action: notify.mobile_app_sm_a528b
+        data:
+          title: "Frigate: instabil anslutning"
+          message: >-
+            Kamera {{ trigger.id }} har {{ states('sensor.frigate_cam' ~ trigger.id ~ '_stalls_last_hour') }} stalls och
+            {{ states('sensor.frigate_cam' ~ trigger.id ~ '_reconnects_last_hour') }} omkopplingar senaste timmen.
+            Anslutning: {{ states('sensor.frigate_cam' ~ trigger.id ~ '_connection_quality') }}. Kontrollera wifi/kabel.
+          data:
+            tag: "frigate_health_link_{{ trigger.id }}"
+    mode: parallel
+    max: 10
+
+  # 5. Kamera utan persondetektering på 7 dygn
+  - id: frigate_health_camera_blind
+    alias: Frigate hälsa - Kamera utan persondetektering
+    description: >-
+      Varnar 09:00 om en kameras persondetektering inte ändrats på 7 dygn.
+      Efter omstart av Home Assistant nollställs tiden, så varningen kan dröja.
+    triggers:
+      - trigger: time
+        at: "09:00:00"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.frigate_health_alerts
+        state: "on"
+      - condition: template
+        value_template: >-
+          {% set sensors = ['binary_sensor.cam5_person_occupancy', 'binary_sensor.cam6_person_occupancy', 'binary_sensor.cam8_person_occupancy', 'binary_sensor.cam9_person_occupancy', 'binary_sensor.cam10_person_occupancy'] %}
+          {% set ns = namespace(n=0) %}
+          {% for s in sensors %}
+            {% if (now() - states[s].last_changed).days >= 7 %}{% set ns.n = ns.n + 1 %}{% endif %}
+          {% endfor %}
+          {{ ns.n > 0 }}
+    actions:
+      - action: notify.mobile_app_sm_a528b
+        data:
+          title: "Frigate: kamera utan detektioner"
+          message: >-
+            {% set cams = {'5': 'binary_sensor.cam5_person_occupancy', '6': 'binary_sensor.cam6_person_occupancy', '8': 'binary_sensor.cam8_person_occupancy', '9': 'binary_sensor.cam9_person_occupancy', '10': 'binary_sensor.cam10_person_occupancy'} %}
+            {% set ns = namespace(list=[]) %}
+            {% for n, s in cams.items() %}
+              {% if (now() - states[s].last_changed).days >= 7 %}{% set ns.list = ns.list + ['Kamera ' ~ n] %}{% endif %}
+            {% endfor %}
+            Ingen persondetektering på minst 7 dygn: {{ ns.list | join(', ') }}. Kontrollera att kameran inte är blockerad eller felvänd.
+          data:
+            tag: frigate_health_blind
+    mode: single
+
+  # 6. Daglig sammanfattning
+  - id: frigate_health_daily_summary
+    alias: Frigate hälsa - Daglig sammanfattning
+    description: Skickar status för Frigate, detektorn och alla kameror klockan 08:00.
+    triggers:
+      - trigger: time
+        at: "08:00:00"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.frigate_health_alerts
+        state: "on"
+    actions:
+      - action: notify.mobile_app_sm_a528b
+        data:
+          title: "Frigate: {{ states('sensor.diagnostics_frigate_health') }}"
+          message: >-
+            {{ state_attr('sensor.diagnostics_frigate_health', 'reason') }}.
+            Inferenstid {{ states('sensor.frigate_coral_inference_speed') }} ms,
+            ledigt inspelningsutrymme {{ states('sensor.frigate_recordings_free_percent') }} %,
+            Frigate uppe {{ (states('sensor.frigate_uptime_seconds') | int(0) / 3600) | round(1) }} h.
+            {% for n in ['5', '6', '8', '9', '10'] %}
+            Kamera {{ n }}: {{ states('sensor.frigate_health_cam' ~ n) }} ({{ states('sensor.frigate_cam' ~ n ~ '_stalls_last_hour') }} stalls, {{ states('sensor.frigate_cam' ~ n ~ '_reconnects_last_hour') }} omkopplingar).
+            {% endfor %}
+          data:
+            tag: frigate_health_daily
+    mode: single

@@ -378,6 +378,29 @@ views:
             name: Nollställ Frigate-räknare
 
       - type: heading
+        heading: 🩺 Frigate hälsoövervakning
+
+      - type: entities
+        title: Hälsonotiser (mobil)
+        show_header_toggle: false
+        state_color: true
+        entities:
+          - entity: input_boolean.frigate_health_alerts
+            name: Alla hälsonotiser (huvudbrytare)
+          - entity: automation.frigate_halsa_kamera_tappar_bildfrekvens
+            name: Kamera tappar bildfrekvens (under 3 fps i 2 min)
+          - entity: automation.frigate_halsa_detektorn_overbelastad
+            name: Detektorn överbelastad (över 25 ms / hoppade rutor)
+          - entity: automation.frigate_halsa_frigate_nere
+            name: Frigate nere (3 min)
+          - entity: automation.frigate_halsa_instabil_kameraanslutning
+            name: Instabil anslutning (fler än 3 stalls/timme)
+          - entity: automation.frigate_halsa_kamera_utan_persondetektering
+            name: Kamera utan persondetektering (7 dygn)
+          - entity: automation.frigate_halsa_daglig_sammanfattning
+            name: Daglig sammanfattning 08:00
+
+      - type: heading
         heading: 👤 Person- & Rörelseautomationer
 
       - type: entities
@@ -528,6 +551,39 @@ views:
           - input_number.reolink_last_detection_time
 
       - type: heading
+        heading: 🎯 Detekteringspoäng per kamera (%)
+
+      - type: history-graph
+        title: Person - aktuell poäng (24 h)
+        hours_to_show: 24
+        entities:
+          - entity: sensor.frigate_score_cam5_person
+            name: Kamera 5
+          - entity: sensor.frigate_score_cam6_person
+            name: Kamera 6
+          - entity: sensor.frigate_score_cam8_person
+            name: Kamera 8
+          - entity: sensor.frigate_score_cam9_person
+            name: Kamera 9
+          - entity: sensor.frigate_score_cam10_person
+            name: Kamera 10
+
+      - type: history-graph
+        title: Djur - aktuell poäng (24 h)
+        hours_to_show: 24
+        entities:
+          - entity: sensor.frigate_score_cam5_animal
+            name: Kamera 5
+          - entity: sensor.frigate_score_cam6_animal
+            name: Kamera 6
+          - entity: sensor.frigate_score_cam8_animal
+            name: Kamera 8
+          - entity: sensor.frigate_score_cam9_animal
+            name: Kamera 9
+          - entity: sensor.frigate_score_cam10_animal
+            name: Kamera 10
+
+      - type: heading
         heading: 📁 Media & Galleri
 
       - type: markdown
@@ -583,6 +639,134 @@ views:
             name: Intel GPU Load (%)
           - entity: sensor.frigate_detection_fps
             name: Detektion FPS totalt
+          - entity: sensor.frigate_uptime_seconds
+            name: Frigate uppetid (s)
+          - entity: sensor.frigate_recordings_free_percent
+            name: Ledigt inspelningsutrymme (%)
+
+      - type: heading
+        heading: 🩺 Frigate hälsa per kamera
+
+      - type: tile
+        entity: sensor.diagnostics_frigate_health
+        name: Frigate totalt
+        icon: mdi:heart-pulse
+        vertical: false
+
+      - type: markdown
+        content: >-
+          **Varför:** {{ state_attr('sensor.diagnostics_frigate_health', 'reason') }}
+
+      - type: grid
+        columns: 5
+        square: false
+        cards:
+          - type: tile
+            entity: sensor.frigate_health_cam5
+            name: Kam 5
+            vertical: true
+          - type: tile
+            entity: sensor.frigate_health_cam6
+            name: Kam 6
+            vertical: true
+          - type: tile
+            entity: sensor.frigate_health_cam8
+            name: Kam 8
+            vertical: true
+          - type: tile
+            entity: sensor.frigate_health_cam9
+            name: Kam 9
+            vertical: true
+          - type: tile
+            entity: sensor.frigate_health_cam10
+            name: Kam 10
+            vertical: true
+
+      - type: entities
+        title: Anslutningskvalitet (Frigate)
+        state_color: true
+        entities:
+          - entity: sensor.frigate_cam5_connection_quality
+            name: Kamera 5
+          - entity: sensor.frigate_cam6_connection_quality
+            name: Kamera 6
+          - entity: sensor.frigate_cam8_connection_quality
+            name: Kamera 8
+          - entity: sensor.frigate_cam9_connection_quality
+            name: Kamera 9
+          - entity: sensor.frigate_cam10_connection_quality
+            name: Kamera 10
+
+      - type: history-graph
+        title: Detektor & server (24 h)
+        hours_to_show: 24
+        entities:
+          - entity: sensor.frigate_coral_inference_speed
+            name: Inferenstid (ms)
+          - entity: sensor.frigate_cpu_procent
+            name: Frigate CPU (%)
+          - entity: sensor.frigate_intel_vaapi_gpu_load
+            name: GPU (%)
+
+      - type: history-graph
+        title: Bildfrekvens per kamera (24 h)
+        hours_to_show: 24
+        entities:
+          - entity: sensor.cam5_camera_fps
+            name: Kamera 5
+          - entity: sensor.cam6_camera_fps
+            name: Kamera 6
+          - entity: sensor.cam8_camera_fps
+            name: Kamera 8
+          - entity: sensor.cam9_camera_fps
+            name: Kamera 9
+          - entity: sensor.cam10_camera_fps
+            name: Kamera 10
+
+      - type: history-graph
+        title: Hoppade bildrutor per kamera (24 h)
+        hours_to_show: 24
+        entities:
+          - entity: sensor.cam5_skipped_fps
+            name: Kamera 5
+          - entity: sensor.cam6_skipped_fps
+            name: Kamera 6
+          - entity: sensor.cam8_skipped_fps
+            name: Kamera 8
+          - entity: sensor.cam9_skipped_fps
+            name: Kamera 9
+          - entity: sensor.cam10_skipped_fps
+            name: Kamera 10
+
+      - type: history-graph
+        title: Stalls per timme (wifi-indikator, 7 dygn)
+        hours_to_show: 168
+        entities:
+          - entity: sensor.frigate_cam5_stalls_last_hour
+            name: Kamera 5
+          - entity: sensor.frigate_cam6_stalls_last_hour
+            name: Kamera 6
+          - entity: sensor.frigate_cam8_stalls_last_hour
+            name: Kamera 8
+          - entity: sensor.frigate_cam9_stalls_last_hour
+            name: Kamera 9
+          - entity: sensor.frigate_cam10_stalls_last_hour
+            name: Kamera 10
+
+      - type: history-graph
+        title: Omkopplingar per timme (7 dygn)
+        hours_to_show: 168
+        entities:
+          - entity: sensor.frigate_cam5_reconnects_last_hour
+            name: Kamera 5
+          - entity: sensor.frigate_cam6_reconnects_last_hour
+            name: Kamera 6
+          - entity: sensor.frigate_cam8_reconnects_last_hour
+            name: Kamera 8
+          - entity: sensor.frigate_cam9_reconnects_last_hour
+            name: Kamera 9
+          - entity: sensor.frigate_cam10_reconnects_last_hour
+            name: Kamera 10
 
       - type: heading
         heading: 🔕 Lokala Mute-switchar (Kameror)

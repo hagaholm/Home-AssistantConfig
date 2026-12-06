@@ -274,6 +274,20 @@ views:
           - automation.turn_off_radio_after_10_minutes
           - sensor.frigate_debug_animal_backside
 
+      # Frigate Health
+      - type: entities
+        title: 🩺 Frigate hälsoövervakning
+        show_header_toggle: true
+        state_color: true
+        entities:
+          - input_boolean.frigate_health_alerts
+          - automation.frigate_halsa_kamera_tappar_bildfrekvens
+          - automation.frigate_halsa_detektorn_overbelastad
+          - automation.frigate_halsa_frigate_nere
+          - automation.frigate_halsa_instabil_kameraanslutning
+          - automation.frigate_halsa_kamera_utan_persondetektering
+          - automation.frigate_halsa_daglig_sammanfattning
+
       # Test Automations
       - type: entities
         title: 🧪 Test Automationer

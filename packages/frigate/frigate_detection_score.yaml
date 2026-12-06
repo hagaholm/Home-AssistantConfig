@@ -1,0 +1,154 @@
+####################################################
+# FRIGATE DETECTION SCORE
+# Aktuell detekteringspoäng i procent per kamera, för person och djur.
+####################################################
+#
+# Källor:
+# - MQTT-topic frigate/events (typ new/update/end). Frigate-integrationen
+#   visar bara antal objekt, inte poängen, därför läses poängen här.
+#
+# BESKRIVNING:
+# - Ett sensorpar per kamera: person och djur (björn, fågel, katt, ko, hund, häst, får).
+# - Värdet är Frigates aktuella poäng (after.score) i procent under tiden ett
+#   objekt följs. När objektet försvinner (end) sätts värdet till 0.
+# - Mellan händelser behåller sensorn sitt värde, och startvärdet är 0.
+# - Används av graferna i ui-camera.yaml (flik Media & Statistik).
+# - Detta är poängen i %, inte sannolikheten att en person finns i bilden.
+#
+# Kameror: cam5, cam6, cam8, cam9, cam10.
+
+template:
+  - triggers:
+      - trigger: mqtt
+        topic: frigate/events
+    sensor:
+      - name: frigate_score_cam5_person
+        unique_id: frigate_score_cam5_person
+        unit_of_measurement: "%"
+        state_class: measurement
+        icon: mdi:account-eye
+        state: >-
+          {% set p = trigger.payload_json if trigger.payload_json is defined else none %}
+          {% set a = p.after if p is not none and p.after is defined else none %}
+          {% if a is not none and a.camera == 'cam5' and a.label == 'person' %}
+            {{ 0 if p.type == 'end' else ((a.score | float(0)) * 100) | round(0) }}
+          {% else %}
+            {{ this.state if this.state | is_number else 0 }}
+          {% endif %}
+      - name: frigate_score_cam5_animal
+        unique_id: frigate_score_cam5_animal
+        unit_of_measurement: "%"
+        state_class: measurement
+        icon: mdi:paw
+        state: >-
+          {% set p = trigger.payload_json if trigger.payload_json is defined else none %}
+          {% set a = p.after if p is not none and p.after is defined else none %}
+          {% if a is not none and a.camera == 'cam5' and a.label in ['bear', 'bird', 'cat', 'cow', 'dog', 'horse', 'sheep'] %}
+            {{ 0 if p.type == 'end' else ((a.score | float(0)) * 100) | round(0) }}
+          {% else %}
+            {{ this.state if this.state | is_number else 0 }}
+          {% endif %}
+      - name: frigate_score_cam6_person
+        unique_id: frigate_score_cam6_person
+        unit_of_measurement: "%"
+        state_class: measurement
+        icon: mdi:account-eye
+        state: >-
+          {% set p = trigger.payload_json if trigger.payload_json is defined else none %}
+          {% set a = p.after if p is not none and p.after is defined else none %}
+          {% if a is not none and a.camera == 'cam6' and a.label == 'person' %}
+            {{ 0 if p.type == 'end' else ((a.score | float(0)) * 100) | round(0) }}
+          {% else %}
+            {{ this.state if this.state | is_number else 0 }}
+          {% endif %}
+      - name: frigate_score_cam6_animal
+        unique_id: frigate_score_cam6_animal
+        unit_of_measurement: "%"
+        state_class: measurement
+        icon: mdi:paw
+        state: >-
+          {% set p = trigger.payload_json if trigger.payload_json is defined else none %}
+          {% set a = p.after if p is not none and p.after is defined else none %}
+          {% if a is not none and a.camera == 'cam6' and a.label in ['bear', 'bird', 'cat', 'cow', 'dog', 'horse', 'sheep'] %}
+            {{ 0 if p.type == 'end' else ((a.score | float(0)) * 100) | round(0) }}
+          {% else %}
+            {{ this.state if this.state | is_number else 0 }}
+          {% endif %}
+      - name: frigate_score_cam8_person
+        unique_id: frigate_score_cam8_person
+        unit_of_measurement: "%"
+        state_class: measurement
+        icon: mdi:account-eye
+        state: >-
+          {% set p = trigger.payload_json if trigger.payload_json is defined else none %}
+          {% set a = p.after if p is not none and p.after is defined else none %}
+          {% if a is not none and a.camera == 'cam8' and a.label == 'person' %}
+            {{ 0 if p.type == 'end' else ((a.score | float(0)) * 100) | round(0) }}
+          {% else %}
+            {{ this.state if this.state | is_number else 0 }}
+          {% endif %}
+      - name: frigate_score_cam8_animal
+        unique_id: frigate_score_cam8_animal
+        unit_of_measurement: "%"
+        state_class: measurement
+        icon: mdi:paw
+        state: >-
+          {% set p = trigger.payload_json if trigger.payload_json is defined else none %}
+          {% set a = p.after if p is not none and p.after is defined else none %}
+          {% if a is not none and a.camera == 'cam8' and a.label in ['bear', 'bird', 'cat', 'cow', 'dog', 'horse', 'sheep'] %}
+            {{ 0 if p.type == 'end' else ((a.score | float(0)) * 100) | round(0) }}
+          {% else %}
+            {{ this.state if this.state | is_number else 0 }}
+          {% endif %}
+      - name: frigate_score_cam9_person
+        unique_id: frigate_score_cam9_person
+        unit_of_measurement: "%"
+        state_class: measurement
+        icon: mdi:account-eye
+        state: >-
+          {% set p = trigger.payload_json if trigger.payload_json is defined else none %}
+          {% set a = p.after if p is not none and p.after is defined else none %}
+          {% if a is not none and a.camera == 'cam9' and a.label == 'person' %}
+            {{ 0 if p.type == 'end' else ((a.score | float(0)) * 100) | round(0) }}
+          {% else %}
+            {{ this.state if this.state | is_number else 0 }}
+          {% endif %}
+      - name: frigate_score_cam9_animal
+        unique_id: frigate_score_cam9_animal
+        unit_of_measurement: "%"
+        state_class: measurement
+        icon: mdi:paw
+        state: >-
+          {% set p = trigger.payload_json if trigger.payload_json is defined else none %}
+          {% set a = p.after if p is not none and p.after is defined else none %}
+          {% if a is not none and a.camera == 'cam9' and a.label in ['bear', 'bird', 'cat', 'cow', 'dog', 'horse', 'sheep'] %}
+            {{ 0 if p.type == 'end' else ((a.score | float(0)) * 100) | round(0) }}
+          {% else %}
+            {{ this.state if this.state | is_number else 0 }}
+          {% endif %}
+      - name: frigate_score_cam10_person
+        unique_id: frigate_score_cam10_person
+        unit_of_measurement: "%"
+        state_class: measurement
+        icon: mdi:account-eye
+        state: >-
+          {% set p = trigger.payload_json if trigger.payload_json is defined else none %}
+          {% set a = p.after if p is not none and p.after is defined else none %}
+          {% if a is not none and a.camera == 'cam10' and a.label == 'person' %}
+            {{ 0 if p.type == 'end' else ((a.score | float(0)) * 100) | round(0) }}
+          {% else %}
+            {{ this.state if this.state | is_number else 0 }}
+          {% endif %}
+      - name: frigate_score_cam10_animal
+        unique_id: frigate_score_cam10_animal
+        unit_of_measurement: "%"
+        state_class: measurement
+        icon: mdi:paw
+        state: >-
+          {% set p = trigger.payload_json if trigger.payload_json is defined else none %}
+          {% set a = p.after if p is not none and p.after is defined else none %}
+          {% if a is not none and a.camera == 'cam10' and a.label in ['bear', 'bird', 'cat', 'cow', 'dog', 'horse', 'sheep'] %}
+            {{ 0 if p.type == 'end' else ((a.score | float(0)) * 100) | round(0) }}
+          {% else %}
+            {{ this.state if this.state | is_number else 0 }}
+          {% endif %}

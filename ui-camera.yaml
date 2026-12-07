@@ -397,6 +397,10 @@ views:
             name: Detektorn överbelastad (över 25 ms / hoppade rutor)
           - entity: automation.frigate_halsa_frigate_nere
             name: Frigate nere (3 min)
+          - entity: automation.frigate_halsa_omstarter_per_dygn
+            name: Omstarter (fler än 3 per dygn)
+          - entity: counter.frigate_restarts_today
+            name: Avbrott idag
           - entity: automation.frigate_halsa_instabil_kameraanslutning
             name: Instabil anslutning (fler än 3 stalls/timme)
           - entity: automation.frigate_halsa_kamera_utan_persondetektering
@@ -645,6 +649,8 @@ views:
             name: Detektion FPS totalt
           - entity: sensor.frigate_uptime_seconds
             name: Frigate uppetid (s)
+          - entity: counter.frigate_restarts_today
+            name: Avbrott idag
           - entity: sensor.frigate_recordings_free_percent
             name: Ledigt inspelningsutrymme (%)
 

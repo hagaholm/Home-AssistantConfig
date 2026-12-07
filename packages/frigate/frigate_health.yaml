@@ -15,7 +15,7 @@
 # - REST-sensorer med anslutningskvalitet, stalls och omkopplingar per kamera,
 #   Frigates uppetid och ledigt lagringsutrymme.
 # - En hälsosensor per kamera och en övergripande (OK / Varning / Fel).
-# - Sex automationer som skickar notis till notify.mobile_app_sm_a528b.
+# - Sju automationer som skickar notis till notify.mobile_app_sm_a528b.
 # - Huvudbrytare input_boolean.frigate_health_alerts stänger av alla notiser.
 #
 # Gränsvärden (ändra i triggers nedan):
@@ -23,6 +23,7 @@
 # - Inferenstid över 25 ms i 5 minuter.
 # - Hoppade bildrutor (skipped_fps) över 0 i 5 minuter.
 # - Frigate-status otillgänglig (unavailable/unknown) i 3 minuter.
+# - Fler än 3 avbrott (running -> unavailable) samma dygn.
 # - Fler än 3 stalls eller omkopplingar senaste timmen per kamera.
 # - Ingen persondetektering på 7 dygn (kontrolleras 09:00).
 
@@ -31,6 +32,16 @@ input_boolean:
     name: Frigate hälsonotiser
     icon: mdi:bell-cog-outline
     initial: true
+
+  # Sätts när "Frigate är nere" skickats. Ingen initial: värdet ska överleva omstart.
+  frigate_down_notified:
+    name: Frigate nere-notis skickad
+    icon: mdi:bell-alert-outline
+
+counter:
+  frigate_restarts_today:
+    name: Frigate avbrott idag
+    icon: mdi:restart-alert
 
 rest:
   - resource: http://192.168.1.9:5000/api/stats
@@ -339,7 +350,9 @@ automation:
   # 3. Frigate nere
   - id: frigate_health_frigate_down
     alias: Frigate hälsa - Frigate nere
-    description: Notis när Frigates status är otillgänglig i 3 minuter, och en återställningsnotis.
+    description: >-
+      Notis när Frigates status är otillgänglig i 3 minuter. Återställningsnotis
+      skickas bara om nere-notisen har gått ut.
     triggers:
       - trigger: template
         value_template: "{{ states('sensor.frigate_status') in ['unavailable', 'unknown'] }}"
@@ -359,6 +372,9 @@ automation:
               - condition: trigger
                 id: down
             sequence:
+              - action: input_boolean.turn_on
+                target:
+                  entity_id: input_boolean.frigate_down_notified
               - action: notify.mobile_app_sm_a528b
                 data:
                   title: "Frigate är nere"
@@ -368,10 +384,13 @@ automation:
           - conditions:
               - condition: trigger
                 id: up
-              - condition: template
-                value_template: >-
-                  {{ (as_timestamp(now()) - as_timestamp(this.attributes.last_triggered or 0)) < 86400 }}
+              - condition: state
+                entity_id: input_boolean.frigate_down_notified
+                state: "on"
             sequence:
+              - action: input_boolean.turn_off
+                target:
+                  entity_id: input_boolean.frigate_down_notified
               - action: notify.mobile_app_sm_a528b
                 data:
                   title: "Frigate fungerar igen"
@@ -500,10 +519,64 @@ automation:
             {{ state_attr('sensor.diagnostics_frigate_health', 'reason') }}.
             Inferenstid {{ states('sensor.frigate_coral_inference_speed') }} ms,
             ledigt inspelningsutrymme {{ states('sensor.frigate_recordings_free_percent') }} %,
-            Frigate uppe {{ (states('sensor.frigate_uptime_seconds') | int(0) / 3600) | round(1) }} h.
+            Frigate uppe {{ (states('sensor.frigate_uptime_seconds') | int(0) / 3600) | round(1) }} h,
+            {{ states('counter.frigate_restarts_today') }} avbrott sedan midnatt.
             {% for n in ['5', '6', '8', '9', '10'] %}
             Kamera {{ n }}: {{ states('sensor.frigate_health_cam' ~ n) }} ({{ states('sensor.frigate_cam' ~ n ~ '_stalls_last_hour') }} stalls, {{ states('sensor.frigate_cam' ~ n ~ '_reconnects_last_hour') }} omkopplingar).
             {% endfor %}
           data:
             tag: frigate_health_daily
     mode: single
+
+  # 7. Korta omstarter: räknas per dygn, en samlad notis vid fler än 3
+  - id: frigate_health_restart_count
+    alias: Frigate hälsa - Omstarter per dygn
+    description: >-
+      Räknar Frigates avbrott, även de som är för korta för nere-notisen.
+      Skickar en notis per dygn när de blir fler än 3. Nollställs vid midnatt.
+    triggers:
+      - trigger: state
+        entity_id: sensor.frigate_status
+        from: running
+        to: unavailable
+        id: outage
+      - trigger: numeric_state
+        entity_id: counter.frigate_restarts_today
+        above: 3
+        id: many
+      - trigger: time
+        at: "00:00:00"
+        id: reset
+    actions:
+      - choose:
+          - conditions:
+              - condition: trigger
+                id: outage
+            sequence:
+              - action: counter.increment
+                target:
+                  entity_id: counter.frigate_restarts_today
+          - conditions:
+              - condition: trigger
+                id: many
+              - condition: state
+                entity_id: input_boolean.frigate_health_alerts
+                state: "on"
+            sequence:
+              - action: notify.mobile_app_sm_a528b
+                data:
+                  title: "Frigate startar om ofta"
+                  message: >-
+                    {{ states('counter.frigate_restarts_today') }} avbrott sedan midnatt.
+                    Kontrollera loggarna för Supervisor och Frigate.
+                  data:
+                    tag: frigate_health_restarts
+          - conditions:
+              - condition: trigger
+                id: reset
+            sequence:
+              - action: counter.reset
+                target:
+                  entity_id: counter.frigate_restarts_today
+    mode: queued
+    max: 10

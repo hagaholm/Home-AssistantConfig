@@ -21,6 +21,14 @@
 ####################################################
 
 ##################
+### Helpers ###
+##################
+input_boolean:
+  router_underhall:
+    name: Router underhåll
+    icon: mdi:router-wireless-settings
+
+##################
 ### Automation ###
 ##################
 automation:
@@ -140,6 +148,10 @@ automation:
             conditions:
               - condition: trigger
                 id: activate_away
+              # Hoppa över Borta när routern underhålls
+              - condition: state
+                entity_id: input_boolean.router_underhall
+                state: 'off'
             sequence:
               # Sätt status till Borta
               - service: input_select.select_option
@@ -149,6 +161,14 @@ automation:
               # Stäng av mediaspelare
               - service: remote.turn_off
                 entity_id: remote.harmony_hub
+              # Stäng av strömmen till media efter en kort paus
+              - delay: '00:00:15'
+              - service: homeassistant.turn_off
+                entity_id: switch.vardagsrum_stereobank
+              - service: homeassistant.turn_off
+                entity_id: switch.vardagsrum_tv
+              - service: homeassistant.turn_off
+                entity_id: switch.vardagsrum_subbas
 
           # AKTIVERA HEMMA MODE
           - alias: Aktivera hemma läge
@@ -181,10 +201,16 @@ automation:
                   entity_id: input_select.home_status
                   option: Hemma
 
-      - delay: '00:00:15'
-      - service: homeassistant.turn_off
-        entity_id: switch.vardagsrum_stereobank
-      - service: homeassistant.turn_off
-        entity_id: switch.vardagsrum_tv
-      - service: homeassistant.turn_off
-        entity_id: switch.vardagsrum_subbas
+  - alias: Router underhåll auto-av
+    id: '1735304100004'
+    description: Stänger av router-underhållsläget efter 30 minuter så att Borta-logiken inte förblir avstängd av misstag.
+    mode: single
+    trigger:
+      - platform: state
+        entity_id: input_boolean.router_underhall
+        to: 'on'
+        for: '00:30:00'
+    action:
+      - service: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.router_underhall

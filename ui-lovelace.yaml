@@ -146,6 +146,16 @@ views:
               name: Hemstatus
               state_content:
                 - state
+          - type: conditional
+            conditions:
+              - entity: input_boolean.router_underhall
+                state: 'on'
+            card:
+              type: tile
+              entity: input_boolean.router_underhall
+              name: Router underhåll
+              tap_action:
+                action: toggle
       - cards:
           - entity: sensor.ute
             graph: line
@@ -471,6 +481,7 @@ views:
           - input_boolean.inside_pause_day_window_transition
           - input_boolean.christmas_light
           - input_select.home_status
+          - input_boolean.router_underhall
         title: Belysningsgrupper
         show_header_toggle: false
         state_color: true

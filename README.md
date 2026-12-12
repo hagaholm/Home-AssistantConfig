@@ -2,6 +2,8 @@
 
 Home automation configuration for a Swedish home with extensive lighting control, temperature monitoring, and smart home integrations.
 
+> **Privat repo.** Repot är privat sedan 2026-12-12 (det var publikt tidigare). Dokumenten under `docs/` beskriver entitetsnamn, larmlogik och kameraupplägg, så gör inte repot publikt utan att först gå igenom dem. Hemligheter ligger i `secrets.yaml` och checkas aldrig in. Historiken innehåller två gamla ESP32-lösenord (badrumsenheten i `esphome/archive/`, commit `53408cd5`), se avsnittet om hemligheter i dokumentationen om enheten är i bruk.
+
 ## 📁 Structure
 
 ### Core Configuration

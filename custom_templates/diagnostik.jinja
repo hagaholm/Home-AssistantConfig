@@ -1,0 +1,93 @@
+{# Gemensamma makron för diagnostiken (packages/system/diagnostics.yaml, ui-debug.yaml).
+   Usage: {% from 'diagnostik.jinja' import system_issues, active_reading_alarms, available_updates %}
+          {% set issues = system_issues() | trim %}
+   NOTE: makroanrop renderas alltid som text. Tom sträng = inga problem.
+   Fas 1 i docs/system_diagnostik/PLAN_PROBLEMREGISTER.md; ersätts av problemregistret i fas 3–4. #}
+
+{# Larm för uteblivna avläsningar som är aktiva och vars givare inte är tystad.
+   Nyckel = del av input_boolean.<nyckel>_reading_missing_alarm, värde = tystnadsbrytare (eller none). #}
+{% macro active_reading_alarms() %}
+{%- set alarms = {
+  'frys': 'input_boolean.monitor_sensor_frys_temperature',
+  'kyl': 'input_boolean.monitor_sensor_kyl_temperature',
+  'badrum': 'input_boolean.monitor_sensor_badrum_temperatur',
+  'tvattstuga': 'input_boolean.monitor_sensor_tvattstuga_temperature',
+  'varmepump': 'input_boolean.monitor_sensor_varmepump_temperature',
+  'vardagsrum': none,
+  'hall': 'input_boolean.monitor_sensor_hall_temperatur',
+  'forrad': 'input_boolean.monitor_sensor_forrad_temperature',
+  'garage': 'input_boolean.monitor_sensor_garage_temperature',
+  'friggebod': 'input_boolean.monitor_sensor_friggebod_temperatur',
+  'ute_friggebod': 'input_boolean.monitor_sensor_ute_friggebod_temperature'
+} -%}
+{%- set ns = namespace(items=[]) -%}
+{%- for key, mute in alarms.items() -%}
+  {%- if is_state('input_boolean.' ~ key ~ '_reading_missing_alarm', 'on') and (mute is none or not is_state(mute, 'off')) -%}
+    {%- set ns.items = ns.items + [key | replace('_', ' ') | capitalize] -%}
+  {%- endif -%}
+{%- endfor -%}
+{{ ns.items | join(', ') }}
+{%- endmacro %}
+
+{# Namn på tillgängliga uppdateringar (update.* = on). #}
+{% macro available_updates() %}
+{{- states.update | selectattr('state', 'eq', 'on') | map(attribute='name') | join(', ') -}}
+{%- endmacro %}
+
+{# Temperaturlarmens gränser (samma som packages/alerts/temperature.yaml och klimatpaketen).
+   mode='alarm'  -> givare utanför sitt intervall, t.ex. "Förråd 12.0 °C"
+   mode='missing'-> givare utan numeriskt värde
+   Tystade givare (monitor_* = off) hoppas över. #}
+{% macro temperature_check(mode='alarm') %}
+{%- set ute_cold = states('sensor.ute') | float(99) < 10 -%}
+{%- set checks = [
+  {'name': 'Förråd', 'entity': 'sensor.forrad_temperature', 'mute': 'input_boolean.monitor_sensor_forrad_temperature', 'low': 4, 'high': 11},
+  {'name': 'Friggebod', 'entity': 'sensor.friggebod_temperatur', 'mute': 'input_boolean.monitor_sensor_friggebod_temperatur', 'low': states('input_number.friggebod_min_temp') | float(2) - 3, 'high': (states('input_number.friggebod_max_temp') | float(14) + 4) if ute_cold else none},
+  {'name': 'Frys', 'entity': 'sensor.frys_temperature', 'mute': 'input_boolean.monitor_sensor_frys_temperature', 'low': -25, 'high': -13},
+  {'name': 'Kyl', 'entity': 'sensor.kyl_temperature', 'mute': 'input_boolean.monitor_sensor_kyl_temperature', 'low': 3, 'high': 10},
+  {'name': 'Uterum', 'entity': 'sensor.uterum_temperatur', 'mute': 'input_boolean.monitor_sensor_uterum_temperatur', 'low': none, 'high': 35},
+  {'name': 'Ackumulatortank', 'entity': 'sensor.varmepump_temperature', 'mute': 'input_boolean.monitor_sensor_varmepump_temperature', 'low': 20, 'high': 55}
+] -%}
+{%- set ns = namespace(items=[]) -%}
+{%- for c in checks if not is_state(c.mute, 'off') -%}
+  {%- set v = states(c.entity) | float(none) -%}
+  {%- if mode == 'missing' and v is not number -%}
+    {%- set ns.items = ns.items + [c.name] -%}
+  {%- elif mode == 'alarm' and v is number and ((c.low is number and v < c.low) or (c.high is number and v > c.high)) -%}
+    {%- set ns.items = ns.items + [c.name ~ ' ' ~ v ~ ' °C'] -%}
+  {%- endif -%}
+{%- endfor -%}
+{{ ns.items | join(', ') }}
+{%- endmacro %}
+
+{# Samlad lista över aktiva problem från alla delsystem, en rad per delsystem.
+   Varje källa räknas en gång: områdessensorerna innehåller redan sina zoner och grupper. #}
+{% macro system_issues() %}
+{%- set ns = namespace(items=[]) -%}
+{%- set sources = [
+  {'name': 'Belysning', 'entity': 'sensor.diagnostics_lights_health', 'bad': ['Fel', 'Varning'], 'detail': 'active_issues'},
+  {'name': 'Klimat', 'entity': 'sensor.diagnostics_climate_health', 'bad': ['Fel', 'Varning'], 'detail': 'active_issues'},
+  {'name': 'Ventilation', 'entity': 'sensor.diagnostics_ventilation', 'bad': ['Varning', 'Data saknas'], 'detail': 'reason'},
+  {'name': 'Kameror', 'entity': 'sensor.diagnostics_frigate_health', 'bad': ['Fel', 'Varning'], 'detail': 'reason'},
+  {'name': 'Nätverk', 'entity': 'sensor.diagnostics_network_health', 'bad': ['Fel', 'Varning'], 'detail': 'active_issues'},
+  {'name': 'Givare', 'entity': 'sensor.diagnostics_sensors_health', 'bad': ['Fel', 'Varning'], 'detail': 'active_issues'},
+  {'name': 'Temperaturlarm', 'entity': 'sensor.diagnostics_temperature_alerts', 'bad': ['Larmvillkor uppfyllt', 'Data saknas'], 'detail': 'reason'},
+  {'name': 'Offline-larm', 'entity': 'sensor.diagnostics_offline_alerts', 'bad': ['Offline-larm'], 'detail': 'device_states'}
+] -%}
+{%- for s in sources -%}
+  {%- set st = states(s.entity) -%}
+  {%- if st in ['unknown', 'unavailable'] -%}
+    {%- set ns.items = ns.items + [s.name ~ ': diagnossensorn rapporterar inte (' ~ st ~ ')'] -%}
+  {%- elif st in s.bad -%}
+    {%- set ns.items = ns.items + [s.name ~ ': ' ~ (state_attr(s.entity, s.detail) or st)] -%}
+  {%- endif -%}
+{%- endfor -%}
+{%- if 'Avvikelse' in states('sensor.diagnostics_automation_drift') -%}
+  {%- set ns.items = ns.items + ['Automationer: ' ~ states('sensor.diagnostics_automation_drift')] -%}
+{%- endif -%}
+{%- set reading = active_reading_alarms() | trim -%}
+{%- if reading -%}
+  {%- set ns.items = ns.items + ['Avläsning saknas: ' ~ reading] -%}
+{%- endif -%}
+{{ ns.items | join('\n') }}
+{%- endmacro %}

@@ -47,8 +47,8 @@ views:
               action: navigate
               navigation_path: /lovelace-debug/ventilation
           - type: tile
-            entity: sensor.diagnostics_frigate_security
-            name: Kameror & Säkerhet
+            entity: sensor.diagnostics_frigate_health
+            name: Kameror & Frigate
             icon: mdi:cctv
             tap_action:
               action: navigate
@@ -108,7 +108,7 @@ views:
 
           {% endif %}
 
-          {% if not is_state('sensor.diagnostics_ventilation', 'OK') %}
+          {% if states('sensor.diagnostics_ventilation') in ['Varning', 'Data saknas', 'unknown', 'unavailable'] %}
             {% set issues_found.count = issues_found.count + 1 %}
             ### 🌬️ Ventilation: {{ states('sensor.diagnostics_ventilation') }}
             **Orsak:** {{ state_attr('sensor.diagnostics_ventilation', 'reason') }}
@@ -135,6 +135,35 @@ views:
 
           {% endif %}
 
+          {% if not is_state('sensor.diagnostics_temperature_alerts', 'OK') %}
+            {% set issues_found.count = issues_found.count + 1 %}
+            ### 🌡️ Temperaturlarm: {{ states('sensor.diagnostics_temperature_alerts') }}
+            {{ state_attr('sensor.diagnostics_temperature_alerts', 'reason') }}
+
+            👉 [Öppna Systemhälsa – Varför](/lovelace-debug/system-infrastruktur-varfor)
+
+          {% endif %}
+
+          {% from 'diagnostik.jinja' import active_reading_alarms %}
+          {% set reading_alarms = active_reading_alarms() | trim %}
+          {% if reading_alarms %}
+            {% set issues_found.count = issues_found.count + 1 %}
+            ### ⏱️ Avläsning saknas (över 2 h)
+            **Givare:** {{ reading_alarms }}
+
+            👉 [Öppna Givardiagnostik](/lovelace-debug/sensorer) | [Muta givare i Mute Center](/lovelace-debug/overvakningskontroll)
+
+          {% endif %}
+
+          {% if not is_state('sensor.diagnostics_offline_alerts', 'OK') %}
+            {% set issues_found.count = issues_found.count + 1 %}
+            ### 🔌 Offline-larm: {{ states('sensor.diagnostics_offline_alerts') }}
+            {{ state_attr('sensor.diagnostics_offline_alerts', 'device_states') }}
+
+            👉 [Öppna Nätverk & Hårdvara](/lovelace-debug/natverk)
+
+          {% endif %}
+
           {% if 'Avvikelse' in states('sensor.diagnostics_automation_drift') %}
             {% set issues_found.count = issues_found.count + 1 %}
             ### 🤖 Automationsavvikelser: {{ states('sensor.diagnostics_automation_drift') }}
@@ -145,10 +174,10 @@ views:
 
           {% endif %}
 
-          {% if not is_state('sensor.diagnostics_frigate_security', 'OK') and states('sensor.diagnostics_frigate_security') not in ['unknown', 'unavailable', 'Hemma', 'Borta', 'Sover'] %}
+          {% if not is_state('sensor.diagnostics_frigate_health', 'OK') %}
             {% set issues_found.count = issues_found.count + 1 %}
-            ### 📹 Säkerhet & Kameror: {{ states('sensor.diagnostics_frigate_security') }}
-            {{ state_attr('sensor.diagnostics_frigate_security', 'reason') }}
+            ### 📹 Kameror & Frigate: {{ states('sensor.diagnostics_frigate_health') }}
+            {{ state_attr('sensor.diagnostics_frigate_health', 'reason') }}
 
             👉 [Öppna Säkerhetsdiagnostik](/lovelace-debug/sakerhet)
 
@@ -156,6 +185,12 @@ views:
 
           {% if issues_found.count == 0 %}
             ✅ **Alla delsystem rapporterar normal drift!** Inga aktiva problem eller avvikelser har identifierats.
+          {% endif %}
+
+          {% from 'diagnostik.jinja' import available_updates %}
+          {% set updates = available_updates() | trim %}
+          {% if updates %}
+            ℹ️ **Uppdateringar tillgängliga:** {{ updates }} ([Inställningar → Uppdateringar](/config/updates))
           {% endif %}
 
       - type: heading
@@ -382,6 +417,18 @@ views:
     icon: mdi:cctv
     badges: []
     cards:
+      - type: markdown
+        title: Frigate-hälsa
+        content: >-
+          **Läge:** {{ states('sensor.diagnostics_frigate_health') }}
+
+          **Varför:** {{ state_attr('sensor.diagnostics_frigate_health', 'reason') }}
+
+          **Coral inferenstid:** {{ state_attr('sensor.diagnostics_frigate_health', 'inference_ms') }} ms (gräns 25)
+
+          **Ledigt inspelningsutrymme:** {{ state_attr('sensor.diagnostics_frigate_health', 'recordings_free_percent') }} %
+
+          **Kameror:** 5: {{ states('sensor.frigate_health_cam5') }} · 6: {{ states('sensor.frigate_health_cam6') }} · 8: {{ states('sensor.frigate_health_cam8') }} · 9: {{ states('sensor.frigate_health_cam9') }} · 10: {{ states('sensor.frigate_health_cam10') }}
       - type: markdown
         title: Aktiv detektering
         content: >-
@@ -885,6 +932,8 @@ views:
           **Installerad version:** {{ state_attr('sensor.diagnostics_system_health', 'installed_version') }}
 
           **Senaste version:** {{ state_attr('sensor.diagnostics_system_health', 'latest_version') }}
+
+          **Tillgängliga uppdateringar:** {{ state_attr('sensor.diagnostics_system_health', 'available_updates') or 'Inga' }}
       - type: markdown
         title: Nätverk & infrastruktur
         content: >-
@@ -925,6 +974,10 @@ views:
           **Läge:** {{ states('sensor.diagnostics_temperature_alerts') }}
 
           **Varför:** {{ state_attr('sensor.diagnostics_temperature_alerts', 'reason') }}
+
+          **Utanför intervall:** {{ state_attr('sensor.diagnostics_temperature_alerts', 'alarm_sensors') or 'Inga' }}
+
+          **Saknar värde:** {{ state_attr('sensor.diagnostics_temperature_alerts', 'missing_sensors') or 'Inga' }} (tystade givare räknas inte)
 
           **Aktuella regler:** {{ state_attr('sensor.diagnostics_temperature_alerts', 'alert_rules') }}
       - type: markdown

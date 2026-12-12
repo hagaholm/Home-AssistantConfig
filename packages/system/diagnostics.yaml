@@ -197,6 +197,8 @@ template:
               {% if states(device.entity) in ['Offline', 'unknown', 'unavailable'] %}{% set health.warning_issue = true %}{% endif %}
             {% endif %}
           {% endfor %}
+          {# ESPHome-noder väljs ut via integrationen; nya noder kommer med automatiskt #}
+          {% if not is_state('input_boolean.monitor_esphome_nodes', 'off') and integration_entities('esphome') | select('is_state', 'unavailable') | list %}{% set health.warning_issue = true %}{% endif %}
           {% if health.critical_issue %}Fel
           {% elif health.warning_issue %}Varning
           {% else %}OK{% endif %}
@@ -226,6 +228,11 @@ template:
                 {% endif %}
               {% endif %}
             {% endfor %}
+            {% if not is_state('input_boolean.monitor_esphome_nodes', 'off') %}
+              {% for node in integration_entities('esphome') | select('is_state', 'unavailable') | map('device_attr', 'name') | reject('none') | unique %}
+                {% set issues.items = issues.items + ['Varning: ESPHome ' ~ node ~ ' (unavailable)'] %}
+              {% endfor %}
+            {% endif %}
             {{ issues.items | join('\n') if issues.items else 'Inga' }}
           muted_devices: >-
             {% set devices = [
@@ -244,6 +251,7 @@ template:
             {% for d in devices %}
               {% if is_state(d.mute, 'off') %}{% set muted.items = muted.items + [d.name] %}{% endif %}
             {% endfor %}
+            {% if is_state('input_boolean.monitor_esphome_nodes', 'off') %}{% set muted.items = muted.items + ['ESPHome-noder'] %}{% endif %}
             {{ muted.items | join(', ') if muted.items else 'Inga' }}
           checked_at: "{{ now().isoformat() }}"
 
@@ -332,6 +340,8 @@ template:
             {{ items.list | join('\n') if items.list else 'Inga' }}
 
   - sensor:
+      # Samlad systemhälsa. Problemlistan byggs i custom_templates/diagnostik.jinja
+      # så att state, reason och active_issues alltid visar samma sak.
       - name: diagnostics_system_health
         unique_id: diagnostics_system_health
         icon: >-
@@ -341,141 +351,41 @@ template:
             mdi:alert-circle-outline
           {% endif %}
         state: >-
-          {% set light_diagnostics = [
-            {'name': 'Inne', 'entity': 'sensor.lights_debug_inside'},
-            {'name': 'Kök', 'entity': 'sensor.lights_debug_kitchen'},
-            {'name': 'Badrum', 'entity': 'sensor.lights_debug_bathroom'},
-            {'name': 'Hall', 'entity': 'sensor.lights_debug_hall'},
-            {'name': 'Trädgård', 'entity': 'sensor.lights_debug_garden'},
-            {'name': 'Uterum', 'entity': 'sensor.lights_debug_uterum'},
-            {'name': 'Spabad', 'entity': 'sensor.lights_debug_spabad'},
-            {'name': 'Fasad', 'entity': 'sensor.lights_debug_facade'}
-          ] %}
-          {% set climate_diagnostics = [
-            {'name': 'Förråd', 'entity': 'sensor.diagnostics_climate_forrad'},
-            {'name': 'Friggebod', 'entity': 'sensor.diagnostics_climate_friggebod'},
-            {'name': 'Garage', 'entity': 'sensor.diagnostics_climate_garage'},
-            {'name': 'Husvagn', 'entity': 'sensor.diagnostics_climate_husvagn'},
-            {'name': 'Uterum', 'entity': 'sensor.diagnostics_climate_uterum'},
-            {'name': 'Ute', 'entity': 'sensor.diagnostics_climate_ute'}
-          ] %}
-          {% set issues = namespace(items=[]) %}
-          {% if states('sensor.diagnostics_climate_health') in ['Fel', 'Varning'] %}
-            {% set issues.items = issues.items + ['Klimat & ventilation: ' ~ state_attr('sensor.diagnostics_climate_health', 'active_issues')] %}
-          {% endif %}
-          {% if states('sensor.diagnostics_lights_health') in ['Fel', 'Varning'] %}
-            {% set issues.items = issues.items + ['Belysning & styrning: ' ~ state_attr('sensor.diagnostics_lights_health', 'active_issues')] %}
-          {% endif %}
-          {% if states('sensor.diagnostics_network_health') in ['Fel', 'Varning'] %}
-            {% set issues.items = issues.items + ['Nätverk & infrastruktur: ' ~ state_attr('sensor.diagnostics_network_health', 'active_issues')] %}
-          {% endif %}
-          {% if states('sensor.diagnostics_sensors_health') in ['Fel', 'Varning'] %}
-            {% set issues.items = issues.items + ['Sensorer & givare: ' ~ state_attr('sensor.diagnostics_sensors_health', 'active_issues')] %}
-          {% endif %}
-          {% if is_state('sensor.diagnostics_sensor_freshness', 'Varning') %}
-            {% set issues.items = issues.items + ['Givare: ' ~ state_attr('sensor.diagnostics_sensor_freshness', 'stale_sensors')] %}
-          {% endif %}
-          {% if is_state('sensor.diagnostics_automation_drift', 'Avvikelse') or 'Avvikelse' in states('sensor.diagnostics_automation_drift') %}
-            {% set issues.items = issues.items + ['Automationer: ' ~ states('sensor.diagnostics_automation_drift')] %}
-          {% endif %}
-          {% for item in light_diagnostics %}
-            {% set reality = state_attr(item.entity, 'reality_status') | string %}
-            {% if 'Avvikelse:' in reality %}{% set issues.items = issues.items + ['Belysning ' ~ item.name ~ ': ' ~ reality] %}{% endif %}
-          {% endfor %}
-          {% for item in climate_diagnostics %}
-            {% if states(item.entity) in ['Varning', 'Data saknas'] %}{% set issues.items = issues.items + ['Klimat ' ~ item.name ~ ': ' ~ states(item.entity)] %}{% endif %}
-          {% endfor %}
-          {% if is_state('sensor.diagnostics_ventilation', 'Varning') %}{% set issues.items = issues.items + ['Ventilation: ' ~ state_attr('sensor.diagnostics_ventilation', 'reason')] %}{% endif %}
-          {% if issues.items %}
+          {% from 'diagnostik.jinja' import system_issues, available_updates %}
+          {% if system_issues() | trim %}
             Varning
-          {% elif is_state('binary_sensor.updater', 'on') %}
+          {% elif available_updates() | trim %}
             Uppdatering tillgänglig
           {% else %}
             OK
           {% endif %}
         attributes:
           reason: >-
-            {% set light_diagnostics = [
-              {'name': 'Inne', 'entity': 'sensor.lights_debug_inside'},
-              {'name': 'Kök', 'entity': 'sensor.lights_debug_kitchen'},
-              {'name': 'Badrum', 'entity': 'sensor.lights_debug_bathroom'},
-              {'name': 'Hall', 'entity': 'sensor.lights_debug_hall'},
-              {'name': 'Trädgård', 'entity': 'sensor.lights_debug_garden'},
-              {'name': 'Uterum', 'entity': 'sensor.lights_debug_uterum'},
-              {'name': 'Spabad', 'entity': 'sensor.lights_debug_spabad'},
-              {'name': 'Fasad', 'entity': 'sensor.lights_debug_facade'}
-            ] %}
-            {% set climate_diagnostics = [
-              {'name': 'Förråd', 'entity': 'sensor.diagnostics_climate_forrad'},
-              {'name': 'Friggebod', 'entity': 'sensor.diagnostics_climate_friggebod'},
-              {'name': 'Garage', 'entity': 'sensor.diagnostics_climate_garage'},
-              {'name': 'Husvagn', 'entity': 'sensor.diagnostics_climate_husvagn'},
-              {'name': 'Uterum', 'entity': 'sensor.diagnostics_climate_uterum'},
-              {'name': 'Ute', 'entity': 'sensor.diagnostics_climate_ute'}
-            ] %}
-            {% set issues = namespace(items=[]) %}
-            {% if states('sensor.diagnostics_climate_health') in ['Fel', 'Varning'] %}{% set issues.items = issues.items + ['Klimat & ventilation: ' ~ state_attr('sensor.diagnostics_climate_health', 'active_issues')] %}{% endif %}
-            {% if states('sensor.diagnostics_lights_health') in ['Fel', 'Varning'] %}{% set issues.items = issues.items + ['Belysning & styrning: ' ~ state_attr('sensor.diagnostics_lights_health', 'active_issues')] %}{% endif %}
-            {% if states('sensor.diagnostics_network_health') in ['Fel', 'Varning'] %}{% set issues.items = issues.items + ['Nätverk & infrastruktur: ' ~ state_attr('sensor.diagnostics_network_health', 'active_issues')] %}{% endif %}
-            {% if states('sensor.diagnostics_sensors_health') in ['Fel', 'Varning'] %}{% set issues.items = issues.items + ['Sensorer & givare: ' ~ state_attr('sensor.diagnostics_sensors_health', 'active_issues')] %}{% endif %}
-            {% if is_state('sensor.diagnostics_sensor_freshness', 'Varning') %}{% set issues.items = issues.items + ['Givare: ' ~ state_attr('sensor.diagnostics_sensor_freshness', 'stale_sensors')] %}{% endif %}
-            {% if is_state('sensor.diagnostics_automation_drift', 'Avvikelse') or 'Avvikelse' in states('sensor.diagnostics_automation_drift') %}
-              {% set issues.items = issues.items + ['Automationer: ' ~ states('sensor.diagnostics_automation_drift')] %}
-            {% endif %}
-            {% for item in light_diagnostics %}
-              {% set reality = state_attr(item.entity, 'reality_status') | string %}
-              {% if 'Avvikelse:' in reality %}{% set issues.items = issues.items + ['Belysning ' ~ item.name ~ ': ' ~ reality] %}{% endif %}
-            {% endfor %}
-            {% for item in climate_diagnostics %}
-              {% if states(item.entity) in ['Varning', 'Data saknas'] %}{% set issues.items = issues.items + ['Klimat ' ~ item.name ~ ': ' ~ states(item.entity)] %}{% endif %}
-            {% endfor %}
-            {% if is_state('sensor.diagnostics_ventilation', 'Varning') %}{% set issues.items = issues.items + ['Ventilation: ' ~ state_attr('sensor.diagnostics_ventilation', 'reason')] %}{% endif %}
-            {% if issues.items %}
-              {{ issues.items | join(' | ') }}
-            {% elif is_state('binary_sensor.updater', 'on') %}
-              En Home Assistant-uppdatering är tillgänglig
+            {% from 'diagnostik.jinja' import system_issues, available_updates %}
+            {% set issues = system_issues() | trim %}
+            {% set updates = available_updates() | trim %}
+            {% if issues %}
+              {{ issues | replace('\n', ' | ') }}
+            {% elif updates %}
+              Uppdatering tillgänglig: {{ updates }}
             {% else %}
               Inga aktiva delsystemproblem eller väntande uppdateringar
             {% endif %}
           active_issues: >-
-            {% set light_diagnostics = [
-              {'name': 'Inne', 'entity': 'sensor.lights_debug_inside'}, {'name': 'Kök', 'entity': 'sensor.lights_debug_kitchen'}, {'name': 'Badrum', 'entity': 'sensor.lights_debug_bathroom'}, {'name': 'Hall', 'entity': 'sensor.lights_debug_hall'}, {'name': 'Trädgård', 'entity': 'sensor.lights_debug_garden'}, {'name': 'Uterum', 'entity': 'sensor.lights_debug_uterum'}, {'name': 'Spabad', 'entity': 'sensor.lights_debug_spabad'}, {'name': 'Fasad', 'entity': 'sensor.lights_debug_facade'}
-            ] %}
-            {% set climate_diagnostics = [
-              {'name': 'Förråd', 'entity': 'sensor.diagnostics_climate_forrad'}, {'name': 'Friggebod', 'entity': 'sensor.diagnostics_climate_friggebod'}, {'name': 'Garage', 'entity': 'sensor.diagnostics_climate_garage'}, {'name': 'Husvagn', 'entity': 'sensor.diagnostics_climate_husvagn'}, {'name': 'Uterum', 'entity': 'sensor.diagnostics_climate_uterum'}, {'name': 'Ute', 'entity': 'sensor.diagnostics_climate_ute'}
-            ] %}
-            {% set issues = namespace(items=[]) %}
-            {% if states('sensor.diagnostics_climate_health') in ['Fel', 'Varning'] %}{% set issues.items = issues.items + ['Klimat & ventilation: ' ~ state_attr('sensor.diagnostics_climate_health', 'active_issues')] %}{% endif %}
-            {% if states('sensor.diagnostics_lights_health') in ['Fel', 'Varning'] %}{% set issues.items = issues.items + ['Belysning & styrning: ' ~ state_attr('sensor.diagnostics_lights_health', 'active_issues')] %}{% endif %}
-            {% if states('sensor.diagnostics_network_health') in ['Fel', 'Varning'] %}{% set issues.items = issues.items + ['Nätverk & infrastruktur: ' ~ state_attr('sensor.diagnostics_network_health', 'active_issues')] %}{% endif %}
-            {% if states('sensor.diagnostics_sensors_health') in ['Fel', 'Varning'] %}{% set issues.items = issues.items + ['Sensorer & givare: ' ~ state_attr('sensor.diagnostics_sensors_health', 'active_issues')] %}{% endif %}
-            {% if is_state('sensor.diagnostics_sensor_freshness', 'Varning') %}{% set issues.items = issues.items + ['Givare: ' ~ state_attr('sensor.diagnostics_sensor_freshness', 'stale_sensors')] %}{% endif %}
-            {% if is_state('sensor.diagnostics_automation_drift', 'Avvikelse') or 'Avvikelse' in states('sensor.diagnostics_automation_drift') %}
-              {% set issues.items = issues.items + ['Automationer: ' ~ states('sensor.diagnostics_automation_drift')] %}
-            {% endif %}
-            {% for item in light_diagnostics %}{% set reality = state_attr(item.entity, 'reality_status') | string %}{% if 'Avvikelse:' in reality %}{% set issues.items = issues.items + ['Belysning ' ~ item.name ~ ': ' ~ reality] %}{% endif %}{% endfor %}
-            {% for item in climate_diagnostics %}{% if states(item.entity) in ['Varning', 'Data saknas'] %}{% set issues.items = issues.items + ['Klimat ' ~ item.name ~ ': ' ~ states(item.entity)] %}{% endif %}{% endfor %}
-            {% if is_state('sensor.diagnostics_ventilation', 'Varning') %}{% set issues.items = issues.items + ['Ventilation: ' ~ state_attr('sensor.diagnostics_ventilation', 'reason')] %}{% endif %}
-            {{ issues.items | join('\n') if issues.items else 'Inga' }}
+            {% from 'diagnostik.jinja' import system_issues %}
+            {{ system_issues() | trim or 'Inga' }}
           active_reading_alarms: >-
-            {% set stale_alarms = [
-              'input_boolean.frys_reading_missing_alarm',
-              'input_boolean.kyl_reading_missing_alarm',
-              'input_boolean.badrum_reading_missing_alarm',
-              'input_boolean.tvattstuga_reading_missing_alarm',
-              'input_boolean.varmepump_reading_missing_alarm',
-              'input_boolean.vardagsrum_reading_missing_alarm',
-              'input_boolean.hall_reading_missing_alarm',
-              'input_boolean.forrad_reading_missing_alarm',
-              'input_boolean.garage_reading_missing_alarm',
-              'input_boolean.friggebod_reading_missing_alarm',
-              'input_boolean.ute_friggebod_reading_missing_alarm'
-            ] %}
-            {{ stale_alarms | select('is_state', 'on') | list | join(', ') }}
+            {% from 'diagnostik.jinja' import active_reading_alarms %}
+            {{ active_reading_alarms() | trim }}
           sensor_freshness: "{{ states('sensor.diagnostics_sensor_freshness') }}"
           stale_sensors: "{{ state_attr('sensor.diagnostics_sensor_freshness', 'stale_sensors') }}"
           automation_drift: "{{ states('sensor.diagnostics_automation_drift') }}"
-          update_available: "{{ is_state('binary_sensor.updater', 'on') }}"
+          update_available: >-
+            {% from 'diagnostik.jinja' import available_updates %}
+            {{ (available_updates() | trim) != '' }}
+          available_updates: >-
+            {% from 'diagnostik.jinja' import available_updates %}
+            {{ available_updates() | trim or 'Inga' }}
           installed_version: "{{ states('sensor.installed_version') }}"
           latest_version: "{{ states('sensor.current_ha_version') }}"
 
@@ -483,15 +393,24 @@ template:
       - name: diagnostics_temperature_alerts
         unique_id: diagnostics_temperature_alerts
         state: >-
-          {% set readings = [states('sensor.forrad_temperature') | float(none), states('sensor.friggebod_temperatur') | float(none), states('sensor.frys_temperature') | float(none), states('sensor.kyl_temperature') | float(none), states('sensor.uterum_temperatur') | float(none), states('sensor.varmepump_temperature') | float(none)] %}
-          {% if readings | select('equalto', none) | list %}Data saknas
-          {% elif readings[0] > 11 or readings[0] < 4 or (readings[1] > states('input_number.friggebod_max_temp') | float(14) + 4 and states('sensor.ute') | float(99) < 10) or readings[1] < states('input_number.friggebod_min_temp') | float(2) - 3 or readings[2] > -13 or readings[2] < -25 or readings[3] > 10 or readings[3] < 3 or readings[4] > 35 or readings[5] > 55 or readings[5] < 20 %}Larmvillkor uppfyllt
+          {% from 'diagnostik.jinja' import temperature_check %}
+          {% if temperature_check('alarm') | trim %}Larmvillkor uppfyllt
+          {% elif temperature_check('missing') | trim %}Data saknas
           {% else %}OK{% endif %}
         attributes:
           reason: >-
-            {% if this.state == 'Larmvillkor uppfyllt' %}Minst en temperatur ligger utanför ett larmintervall. Notifieringen kräver normalt att villkoret kvarstår i 10 minuter; friggebodens larm kräver 30 minuter.
-            {% elif this.state == 'Data saknas' %}Minst en övervakad temperatursensor saknar ett numeriskt värde
+            {% from 'diagnostik.jinja' import temperature_check %}
+            {% set alarm = temperature_check('alarm') | trim %}
+            {% set missing = temperature_check('missing') | trim %}
+            {% if alarm %}Utanför larmintervall: {{ alarm }}. Notifieringen kräver normalt att villkoret kvarstår i 10 minuter; friggebodens larm kräver 30 minuter.{% if missing %} Saknar värde: {{ missing }}.{% endif %}
+            {% elif missing %}Saknar numeriskt värde: {{ missing }}
             {% else %}Alla övervakade temperaturer är inom sina larmintervall{% endif %}
+          alarm_sensors: >-
+            {% from 'diagnostik.jinja' import temperature_check %}
+            {{ temperature_check('alarm') | trim or 'Inga' }}
+          missing_sensors: >-
+            {% from 'diagnostik.jinja' import temperature_check %}
+            {{ temperature_check('missing') | trim or 'Inga' }}
           alert_rules: >-
             Förråd {{ states('sensor.forrad_temperature') }} °C: larm under 4 eller över 11 °C när ute är under 5 °C, efter 10 min. Friggebod {{ states('sensor.friggebod_temperatur') }} °C: larm under {{ states('input_number.friggebod_min_temp') | float(2) - 3 }} °C, eller över {{ states('input_number.friggebod_max_temp') | float(14) + 4 }} °C när ute är under 10 °C, efter 30 min. Frys {{ states('sensor.frys_temperature') }} °C: larm över -13 eller under -25 °C efter 10 min. Kyl {{ states('sensor.kyl_temperature') }} °C: larm under 3 eller över 10 °C efter 10 min. Uterum {{ states('sensor.uterum_temperatur') }} °C: larm över 35 °C efter 10 min. Ackumulatortank {{ states('sensor.varmepump_temperature') }} °C: larm under 20 eller över 55 °C efter 10 min.
 

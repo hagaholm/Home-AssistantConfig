@@ -279,6 +279,12 @@ views:
           - type: tile
             entity: binary_sensor.ventilation_luftkvalitet_avvikelse
             name: Avvikande luftkvalitet
+          - type: tile
+            entity: binary_sensor.ventilation_reservstyrning
+            name: Reservstyrning (badrumsgivare saknas)
+          - type: tile
+            entity: sensor.ventilation_absolut_fukt_forandring_5_min
+            name: Absolut fukt, ändring 5 min
 
       - type: history-graph
         title: Luftkvalitet (48h, 100 % = normalt)
@@ -869,6 +875,18 @@ views:
             name: Sensor-färskhet gräns (sekunder)
 
       - type: entities
+        title: Reservstyrning (frånluft)
+        entities:
+          - entity: input_number.ventilation_reserv_stigning
+            name: Fuktstigning för forcering (g/m³ på 5 min)
+          - entity: input_number.ventilation_reserv_hysteres
+            name: Marginal över baslinjen för normal (g/m³)
+          - entity: input_number.ventilation_reserv_baslinje
+            name: Baslinje (sätts automatiskt)
+          - entity: input_boolean.ventilation_reserv_forcerad
+            name: Reservstyrningen har forcerat fläkten
+
+      - type: entities
         title: Larm luftkvalitet
         entities:
           - entity: input_number.ventilation_luft_avvikelse_sigma
@@ -962,6 +980,13 @@ views:
           **Driftläge:** {{ state_attr('sensor.diagnostics_ventilation', 'mode') }}
 
           **Forceringsorsak:** {{ state_attr('sensor.diagnostics_ventilation', 'force_reason') }}
+
+          **Reservstyrning (frånluft):** {{ 'AKTIV, badrumsgivaren saknas' if is_state('binary_sensor.ventilation_reservstyrning', 'on') else 'inte aktiv' }}
+          {%- if is_state('binary_sensor.ventilation_reservstyrning', 'on') %}
+          , absolut fukt {{ states('sensor.ventilation_utgaende_absolut_fukt') }} g/m³,
+          ändring 5 min {{ states('sensor.ventilation_absolut_fukt_forandring_5_min') }} g/m³
+          (forcerar vid +{{ states('input_number.ventilation_reserv_stigning') }})
+          {%- endif %}
 
       - type: markdown
         title: Luftkvalitet

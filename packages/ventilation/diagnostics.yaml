@@ -20,7 +20,8 @@ template:
             'input_boolean.high_temp_franluft',
             'input_boolean.low_temp_tilluft',
             'input_boolean.high_temp_tilluft',
-            'binary_sensor.ventilation_luftkvalitet_avvikelse'
+            'binary_sensor.ventilation_luftkvalitet_avvikelse',
+            'binary_sensor.ventilation_reservstyrning'
           ] %}
           {% if relay in ['unknown', 'unavailable'] %}Data saknas
           {% elif flags | select('is_state', 'on') | list | count > 0 %}Varning
@@ -35,10 +36,12 @@ template:
               'input_boolean.high_temp_franluft',
               'input_boolean.low_temp_tilluft',
               'input_boolean.high_temp_tilluft',
-              'binary_sensor.ventilation_luftkvalitet_avvikelse'
+              'binary_sensor.ventilation_luftkvalitet_avvikelse',
+              'binary_sensor.ventilation_reservstyrning'
             ] %}
             {% set active = flags | select('is_state', 'on') | list %}
             {% if relay in ['unknown', 'unavailable'] %}FTX-reläet är inte tillgängligt
+            {% elif is_state('binary_sensor.ventilation_reservstyrning', 'on') %}Badrumsgivaren saknas: fläkten forceras av frånluftsgivaren (absolut fukt +{{ states('input_number.ventilation_reserv_stigning') }} g/m³ på 5 min){{ '. Aktiva larm: ' ~ (active | join(', ')) if active | reject('eq', 'binary_sensor.ventilation_reservstyrning') | list | count > 0 else '' }}
             {% elif active | count > 0 %}Aktiva ventilationslarm: {{ active | join(', ') }}
             {% elif relay == 'on' %}Reläet är på: forcerad ventilationsdrift
             {% else %}Reläet är av: normal ventilationsdrift{% endif %}
@@ -70,10 +73,15 @@ template:
               'input_boolean.high_temp_franluft',
               'input_boolean.low_temp_tilluft',
               'input_boolean.high_temp_tilluft',
-              'binary_sensor.ventilation_luftkvalitet_avvikelse'
+              'binary_sensor.ventilation_luftkvalitet_avvikelse',
+              'binary_sensor.ventilation_reservstyrning'
             ] %}
             {{ flags | select('is_state', 'on') | list | join(', ') }}
           exhaust_temperature: "{{ states('sensor.ventilation_utgaende_temperatur') }}"
           exhaust_humidity: "{{ states('sensor.ventilation_utgaende_luftfuktighet') }}"
           air_quality: "{{ states('sensor.ventilation_luftkvalitet') }}"
+          reserve_active: "{{ is_state('binary_sensor.ventilation_reservstyrning', 'on') }}"
+          reserve_forced: "{{ is_state('input_boolean.ventilation_reserv_forcerad', 'on') }}"
+          exhaust_absolute_humidity: "{{ states('sensor.ventilation_utgaende_absolut_fukt') }}"
+          exhaust_absolute_humidity_change_5min: "{{ states('sensor.ventilation_absolut_fukt_forandring_5_min') }}"
           alarm_active: "{{ is_state('input_boolean.alarm_ventilation', 'on') }}"

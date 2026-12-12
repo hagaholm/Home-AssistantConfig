@@ -1,0 +1,171 @@
+####################################################
+#                                                  #
+#      VENTILATION - RESERVSTYRNING (FRÅNLUFT)     #
+#                                                  #
+####################################################
+# BESKRIVNING:
+# När badrumsgivarna saknas (sensor.fukt_badrumsfonster är inte ett tal,
+# t.ex. dött batteri i Timmerflotte) kan de vanliga fuktautomationerna i
+# ventilation_system.yaml inte forcera fläkten. Då styr den här filen
+# forceringen från ESP32/BME680 i aggregatets frånluft (exhaust_air.yaml).
+#
+# Frånluften är en blandning från hela huset, så RH når aldrig badrummets
+# tröskel (70 %). Därför används ABSOLUT fukt (g/m³) och dess ändring över 5 min.
+#
+# LOGIK:
+# - Reservläget är aktivt när sensor.fukt_badrumsfonster saknat värde i 10 min
+#   och frånluftsgivaren har data (binary_sensor.ventilation_reservstyrning).
+# - Start: absolut fukt har stigit minst ventilation_reserv_stigning (g/m³) på 5 min,
+#   reläet är av och ute > ventilation_outdoor_temp_min_force. Nivån före
+#   stigningen sparas som baslinje.
+# - Stopp: absolut fukt är tillbaka inom ventilation_reserv_hysteres (g/m³) från
+#   baslinjen i 3 min. Maxtiden (ventilation_max_runtime_minutes) gäller som
+#   vanligt via "Startar max timer Badrum".
+# - Reservstyrningen stänger bara av det den själv startat
+#   (input_boolean.ventilation_reserv_forcerad).
+# - Reservläget ger Varning i sensor.diagnostics_ventilation.
+#
+# LÄSER:
+# - sensor.fukt_badrumsfonster, sensor.ventilation_utgaende_absolut_fukt,
+#   sensor.ute, switch.shelly1_c45bbe77099d
+# STYR:
+# - script.fan_forced / script.fan_normal (fan.yaml)
+#
+
+input_number:
+  ventilation_reserv_stigning:
+    name: Reservstyrning - fuktstigning för forcering (5 min)
+    min: 0.3
+    max: 5
+    step: 0.1
+    initial: 1.0
+    unit_of_measurement: "g/m³"
+    mode: box
+    icon: mdi:water-plus
+  ventilation_reserv_hysteres:
+    name: Reservstyrning - marginal över baslinjen för normal
+    min: 0.1
+    max: 3
+    step: 0.1
+    initial: 0.5
+    unit_of_measurement: "g/m³"
+    mode: box
+    icon: mdi:water-minus
+  # Internt: nivån före stigningen, sätts av start-automationen
+  ventilation_reserv_baslinje:
+    name: Reservstyrning - baslinje absolut fukt
+    min: 0
+    max: 40
+    step: 0.01
+    initial: 0
+    unit_of_measurement: "g/m³"
+    mode: box
+    icon: mdi:water
+
+input_boolean:
+  ventilation_reserv_forcerad:
+    name: Reservstyrning har forcerat fläkten
+    icon: mdi:fan-alert
+
+sensor:
+  - platform: statistics
+    name: "Ventilation absolut fukt förändring 5 min"
+    unique_id: ventilation_absolut_fukt_forandring_5_min
+    entity_id: sensor.ventilation_utgaende_absolut_fukt
+    state_characteristic: change
+    sampling_size: 40
+    max_age:
+      minutes: 5
+    precision: 2
+
+template:
+  - binary_sensor:
+      - name: "Ventilation reservstyrning"
+        unique_id: ventilation_reservstyrning
+        device_class: problem
+        icon: mdi:fan-alert
+        delay_on: "00:10:00"
+        delay_off: "00:01:00"
+        state: >-
+          {{ states('sensor.fukt_badrumsfonster') | float(none) is none
+             and states('sensor.ventilation_utgaende_absolut_fukt') | is_number }}
+
+automation:
+  - id: ventilation_reserv_start
+    alias: Ventilation reserv forcera vid fuktstigning
+    description: Forcerar fläkten från frånluftsgivaren när badrumsgivaren saknas.
+    mode: single
+    trigger:
+      - platform: numeric_state
+        entity_id: sensor.ventilation_absolut_fukt_forandring_5_min
+        above: input_number.ventilation_reserv_stigning
+    condition:
+      - condition: state
+        entity_id: binary_sensor.ventilation_reservstyrning
+        state: "on"
+      - condition: state
+        entity_id: switch.shelly1_c45bbe77099d
+        state: "off"
+      - condition: template
+        value_template: >-
+          {% set t = states('sensor.ute') | float(none) %}
+          {% set min_t = states('input_number.ventilation_outdoor_temp_min_force') | float(-8) %}
+          {{ t is not none and t > min_t }}
+    action:
+      - service: input_number.set_value
+        target:
+          entity_id: input_number.ventilation_reserv_baslinje
+        data:
+          value: >-
+            {{ (states('sensor.ventilation_utgaende_absolut_fukt') | float(0)
+                - states('sensor.ventilation_absolut_fukt_forandring_5_min') | float(0))
+               | round(2) }}
+      - service: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.ventilation_reserv_forcerad
+      - service: script.fan_forced
+
+  - id: ventilation_reserv_stopp
+    alias: Ventilation reserv normal när fukten sjunkit
+    description: Tillbaka till normal när absolut fukt är nära nivån före stigningen.
+    mode: single
+    trigger:
+      - platform: template
+        value_template: >-
+          {% set a = states('sensor.ventilation_utgaende_absolut_fukt') | float(none) %}
+          {% set b = states('input_number.ventilation_reserv_baslinje') | float(none) %}
+          {% set h = states('input_number.ventilation_reserv_hysteres') | float(0.5) %}
+          {{ a is not none and b is not none and a <= b + h }}
+        for: "00:03:00"
+    condition:
+      - condition: state
+        entity_id: input_boolean.ventilation_reserv_forcerad
+        state: "on"
+      - condition: state
+        entity_id: switch.shelly1_c45bbe77099d
+        state: "on"
+    action:
+      - service: script.fan_normal
+      - service: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.ventilation_reserv_forcerad
+
+  - id: ventilation_reserv_nollstall
+    alias: Ventilation reserv nollställ flagga
+    description: Släpper flaggan när fläkten gått till normal på annat sätt eller badrumsgivaren är tillbaka.
+    mode: single
+    trigger:
+      - platform: state
+        entity_id: switch.shelly1_c45bbe77099d
+        to: "off"
+      - platform: state
+        entity_id: binary_sensor.ventilation_reservstyrning
+        to: "off"
+    condition:
+      - condition: state
+        entity_id: input_boolean.ventilation_reserv_forcerad
+        state: "on"
+    action:
+      - service: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.ventilation_reserv_forcerad

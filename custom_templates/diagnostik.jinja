@@ -74,6 +74,10 @@
   {'name': 'Temperaturlarm', 'entity': 'sensor.diagnostics_temperature_alerts', 'bad': ['Larmvillkor uppfyllt', 'Data saknas'], 'detail': 'reason'},
   {'name': 'Offline-larm', 'entity': 'sensor.diagnostics_offline_alerts', 'bad': ['Offline-larm'], 'detail': 'device_states'}
 ] -%}
+{%- set leak = leaks() | trim -%}
+{%- if leak -%}
+  {%- set ns.items = ns.items + ['LÄCKAGE: ' ~ leak] -%}
+{%- endif -%}
 {%- for s in sources -%}
   {%- set st = states(s.entity) -%}
   {%- if st in ['unknown', 'unavailable'] -%}
@@ -90,4 +94,35 @@
   {%- set ns.items = ns.items + ['Avläsning saknas: ' ~ reading] -%}
 {%- endif -%}
 {{ ns.items | join('\n') }}
+{%- endmacro %}
+
+{#- Automationsdrift (fas 2.6). Urval via etiketter, inga entitetslistor.
+    mode='off'         : automationer som är av utan etiketten medvetet_av
+    mode='medvetet_pa' : automationer märkta medvetet_av som just nu är på (info, räknas inte)
+    Etiketten diagnostik_ignorera tar bort automationen helt ur bevakningen. -#}
+{%- macro automation_drift(mode='off') -%}
+{%- set ignore = label_entities('diagnostik_ignorera') -%}
+{%- set intended_off = label_entities('medvetet_av') -%}
+{%- set ns = namespace(items=[]) -%}
+{%- for a in states.automation if a.entity_id not in ignore -%}
+  {%- if mode == 'off' and a.state == 'off' and a.entity_id not in intended_off -%}
+    {%- set ns.items = ns.items + [a.name ~ ' (' ~ a.entity_id ~ ')'] -%}
+  {%- elif mode == 'medvetet_pa' and a.state == 'on' and a.entity_id in intended_off -%}
+    {%- set ns.items = ns.items + [a.name ~ ' (' ~ a.entity_id ~ ')'] -%}
+  {%- endif -%}
+{%- endfor -%}
+{{ ns.items | join('\n') }}
+{%- endmacro %}
+
+{#- Läckage: alla binary_sensor med device_class moisture som är på.
+    Urval via device_class, inga entitetslistor. Kan inte tystas med monitor_* (B-05);
+    bara etiketten diagnostik_ignorera tar bort en givare. -#}
+{%- macro leaks() -%}
+{%- set ignore = label_entities('diagnostik_ignorera') -%}
+{{ states.binary_sensor
+   | selectattr('attributes.device_class', 'defined')
+   | selectattr('attributes.device_class', 'eq', 'moisture')
+   | selectattr('state', 'eq', 'on')
+   | rejectattr('entity_id', 'in', ignore)
+   | map(attribute='name') | join(', ') }}
 {%- endmacro %}

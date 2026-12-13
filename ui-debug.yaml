@@ -90,6 +90,15 @@ views:
         content: >-
           {% set issues_found = namespace(count=0) %}
 
+          {% from 'diagnostik.jinja' import leaks %}
+          {% set leak = leaks() | trim %}
+          {% if leak %}
+            {% set issues_found.count = issues_found.count + 1 %}
+            ### 💧 LÄCKAGE: {{ leak }}
+            Läckagegivare rapporterar vatten. Kontrollera på plats.
+
+          {% endif %}
+
           {% if not is_state('sensor.diagnostics_lights_health', 'OK') %}
             {% set issues_found.count = issues_found.count + 1 %}
             ### 💡 Belysning: {{ states('sensor.diagnostics_lights_health') }}
@@ -1006,7 +1015,7 @@ views:
 
           **Antal avvikelser:** {{ state_attr('sensor.diagnostics_automation_drift', 'deviating_count') }}
 
-          Här listas automationer som inte matchar sitt normala förväntade driftläge (t.ex. aktiva automationer som råkat stängas av, eller testrutiner som lämnats igång).
+          Här listas automationer som är av utan etiketten `medvetet_av`.
       - type: entities
         title: Huvudkontroll
         entities:
@@ -1017,9 +1026,16 @@ views:
         content: >-
           {{ state_attr('sensor.diagnostics_automation_drift', 'unexpectedly_off') or 'Inga' }}
       - type: markdown
-        title: ⚠️ Oväntat igång (Borde vara Av)
+        title: ℹ️ Rester i registret
+        content: >-
+          **{{ state_attr('sensor.diagnostics_automation_drift', 'orphaned_count') }}** automationer finns kvar i entitetsregistret men inte i konfigurationen (visas som unavailable). Räknas inte som avvikelse. Rensas under Inställningar → Entiteter, filter "Ej tillgängliga".
+      - type: markdown
+        title: ℹ️ Märkta medvetet_av men igång
         content: >-
           {{ state_attr('sensor.diagnostics_automation_drift', 'unexpectedly_on') or 'Inga' }}
+
+
+          Räknas inte som avvikelse. En automation som ska vara av med avsikt märks med etiketten `medvetet_av` (Inställningar → Automationer → Etiketter).
 
   #######################################################
   # ÖVERVAKNINGSKONTROLL (MUTE / IGNORE CENTER)

@@ -62,7 +62,7 @@ En automation per givare (frys, kyl, badrum, tvättstuga, värmepump, vardagsrum
 
 ## 6. Automationsavvikelser (FRS-S-AU-01)
 
-`sensor.diagnostics_automation_drift`: Avaktiverad om `monitor_automation_drift` är av. Annars räknas alla automationer som är av, utom listan som förväntas vara av (`test_motion_light_control`, `test_motion_radio_control_backside`, `person_motion_light_control_frontside_test`, `blink_light_person_detected`, `hassbian_startad`, `hassbian_stoppad`), plus de på listan som är på. Tillstånd `OK` eller `Avvikelse (n)`.
+`sensor.diagnostics_automation_drift`: Avaktiverad om `monitor_automation_drift` är av. Annars räknas alla automationer som är av och saknar etiketten `medvetet_av` (makrot `automation_drift()` i `custom_templates/diagnostik.jinja`). Automationer med `diagnostik_ignorera` räknas inte. Märkta automationer som är på listas i `unexpectedly_on` som info. Rester i registret (unavailable, restored) räknas i `orphaned_count` men inte som avvikelse. Tillstånd `OK` eller `Avvikelse (n)`.
 
 ## 7. Systemhälsa (FRS-S-HA-01)
 

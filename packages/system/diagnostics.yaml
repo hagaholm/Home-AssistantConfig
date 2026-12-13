@@ -262,82 +262,31 @@ template:
           {% if this.state == 'OK' %}mdi:robot-happy-outline
           {% else %}mdi:robot-confused-outline{% endif %}
         state: >-
+          {% from 'diagnostik.jinja' import automation_drift %}
           {% if is_state('input_boolean.monitor_automation_drift', 'off') %}
             Avaktiverad
           {% else %}
-            {% set expected_off = [
-              'automation.test_motion_light_control',
-              'automation.test_motion_radio_control_backside',
-              'automation.person_motion_light_control_frontside_test',
-              'automation.blink_light_person_detected',
-              'automation.hassbian_startad',
-              'automation.hassbian_stoppad'
-            ] %}
-            {% set drift = namespace(count=0) %}
-            {% for auto in states.automation %}
-              {% if auto.entity_id in expected_off and auto.state == 'on' %}
-                {% set drift.count = drift.count + 1 %}
-              {% elif auto.entity_id not in expected_off and auto.state == 'off' %}
-                {% set drift.count = drift.count + 1 %}
-              {% endif %}
-            {% endfor %}
-            {% if drift.count > 0 %}Avvikelse ({{ drift.count }}){% else %}OK{% endif %}
+            {% set n = (automation_drift('off') | trim).split('\n') | reject('eq', '') | list | count %}
+            {% if n > 0 %}Avvikelse ({{ n }}){% else %}OK{% endif %}
           {% endif %}
         attributes:
           reason: >-
             {% if is_state('input_boolean.monitor_automation_drift', 'off') %}Övervakning av automationsavvikelser är tystad/avaktiverad
-            {% elif this.state == 'OK' %}Alla automationer matchar sitt förväntade driftläge (normalt på/av)
-            {% else %}En eller flera automationer avviker från förväntat läge{% endif %}
+            {% elif this.state == 'OK' %}Alla automationer är på, utom de som är märkta medvetet_av
+            {% else %}En eller flera automationer är av utan etiketten medvetet_av{% endif %}
           deviating_count: >-
-            {% set expected_off = [
-              'automation.test_motion_light_control',
-              'automation.test_motion_radio_control_backside',
-              'automation.person_motion_light_control_frontside_test',
-              'automation.blink_light_person_detected',
-              'automation.hassbian_startad',
-              'automation.hassbian_stoppad'
-            ] %}
-            {% set drift = namespace(count=0) %}
-            {% for auto in states.automation %}
-              {% if auto.entity_id in expected_off and auto.state == 'on' %}
-                {% set drift.count = drift.count + 1 %}
-              {% elif auto.entity_id not in expected_off and auto.state == 'off' %}
-                {% set drift.count = drift.count + 1 %}
-              {% endif %}
-            {% endfor %}
-            {{ drift.count }}
+            {% from 'diagnostik.jinja' import automation_drift %}
+            {{ (automation_drift('off') | trim).split('\n') | reject('eq', '') | list | count }}
           unexpectedly_off: >-
-            {% set expected_off = [
-              'automation.test_motion_light_control',
-              'automation.test_motion_radio_control_backside',
-              'automation.person_motion_light_control_frontside_test',
-              'automation.blink_light_person_detected',
-              'automation.hassbian_startad',
-              'automation.hassbian_stoppad'
-            ] %}
-            {% set items = namespace(list=[]) %}
-            {% for auto in states.automation %}
-              {% if auto.entity_id not in expected_off and auto.state == 'off' %}
-                {% set items.list = items.list + [auto.name ~ ' (' ~ auto.entity_id ~ ')'] %}
-              {% endif %}
-            {% endfor %}
-            {{ items.list | join('\n') if items.list else 'Inga' }}
+            {% from 'diagnostik.jinja' import automation_drift %}
+            {{ automation_drift('off') | trim or 'Inga' }}
+          # Rester i entitetsregistret (borttagna ur konfigurationen). Info, räknas inte.
+          orphaned_count: >-
+            {{ states.automation | selectattr('state', 'eq', 'unavailable')
+               | selectattr('attributes.restored', 'defined') | list | count }}
           unexpectedly_on: >-
-            {% set expected_off = [
-              'automation.test_motion_light_control',
-              'automation.test_motion_radio_control_backside',
-              'automation.person_motion_light_control_frontside_test',
-              'automation.blink_light_person_detected',
-              'automation.hassbian_startad',
-              'automation.hassbian_stoppad'
-            ] %}
-            {% set items = namespace(list=[]) %}
-            {% for auto in states.automation %}
-              {% if auto.entity_id in expected_off and auto.state == 'on' %}
-                {% set items.list = items.list + [auto.name ~ ' (' ~ auto.entity_id ~ ')'] %}
-              {% endif %}
-            {% endfor %}
-            {{ items.list | join('\n') if items.list else 'Inga' }}
+            {% from 'diagnostik.jinja' import automation_drift %}
+            {{ automation_drift('medvetet_pa') | trim or 'Inga' }}
 
   - sensor:
       # Samlad systemhälsa. Problemlistan byggs i custom_templates/diagnostik.jinja

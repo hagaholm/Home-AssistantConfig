@@ -114,7 +114,7 @@ When adding a new critical physical sensor, light fixture, or node:
 ### Normal Mode vs Automation Drift
 The system tracks whether automations match their baseline operating state via `sensor.diagnostics_automation_drift`:
 - **Default rule**: All standard automations are expected to be **ON** under normal operation.
-- **Exceptions (Expected OFF)**: If an automation is designed to be normally OFF (e.g., manual test routines, temporary tools, seasonal scripts), add its `entity_id` to the `expected_off` list in `packages/system/diagnostics.yaml` (`sensor.diagnostics_automation_drift`).
+- **Exceptions (Expected OFF)**: If an automation is designed to be normally OFF, or is switched on and off by other automations, give it the label `medvetet_av` (Settings → Automations → Labels). No YAML change is needed. Automations labelled `diagnostik_ignorera` are not monitored at all. Leftover registry entries (automations removed from config, shown as unavailable) are reported as info in `orphaned_count`, not as drift.
 - When creating a new automation, verify that it runs in its expected state so it doesn't trigger unexpected drift alerts in Diagnostik.
 
 ## Appendix: Lighting package convention

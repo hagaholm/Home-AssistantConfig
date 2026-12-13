@@ -131,7 +131,7 @@ Varje fas kan driftsättas för sig och lämnar systemet i fungerande skick.
 
 **Klart när:** översikten bara visar verkliga problem (kontrolleras live) och L0-testerna passerar.
 
-**Status 2026-12-12: genomförd, ej committad.** 1.1–1.7 gjorda. Den samlade problemlistan, avläsningslarmen, uppdateringarna och temperaturkontrollen ligger i `custom_templates/diagnostik.jinja`. Där finns även tillägg som inte stod i planen:
+**Status 2026-12-12: genomförd, committad på b12.** 1.1–1.7 gjorda. Den samlade problemlistan, avläsningslarmen, uppdateringarna och temperaturkontrollen ligger i `custom_templates/diagnostik.jinja`. Där finns även tillägg som inte stod i planen:
 - Temperaturlarmet hoppar över tystade givare. Frys och kyl finns inte längre som entiteter och gav ett permanent falskt `Data saknas`.
 - Larmvillkor har nu företräde framför `Data saknas`. Tidigare dolde en saknad givare ett verkligt larm.
 - `system_health` räknade klimatzoner och belysningsgrupper två gånger. Varje källa räknas nu en gång.
@@ -159,6 +159,25 @@ Fynd att ta hand om senare:
 | 2.7 | Valideringsskript `extra/diagnostik_validate.py`: varnar för övervakningsvärda entiteter utan rum och etiketter som inte används. Körs i pre-commit. |
 
 **Klart när:** alla lampor har rum, automationsdrift visar 0 eller bara verkliga avvikelser, och valideringen är grön.
+
+**Status 2026-12-12: nästan klar.**
+- 2.1 Etiketterna finns i HA.
+- 2.2 23 lampor fick rum. Fasad-, trädgårds- och spabadsljus hamnade i `Ute`, som de befintliga fasadlamporna. De tre `NOT_USED`-lamporna fick `diagnostik_ignorera`. Kvar: `light.lightbulb` (IKEA E14, unavailable, okänd plats). Grupper och YAML-lampor utan `unique_id` (`rum_andreas`, `funktion_hall_tak`, `vardagsrum_fonster_ljusstake` och alla `scenario_*`/`rum_*`/`omrade_*`) finns inte i registret och kan inte få rum. Valideringen hoppar över dem.
+- 2.3 Inte gjord. Sensorer, kameror och switchar utan rum tas när reglerna i fas 3 behöver dem.
+- 2.4 `kritisk`: `binary_sensor.diskmaskin_lackage`, huvudströmmen för varje Reolink-kamera (`kamera5_fluent`, `kamera6_fluent`, `kamera8/9/10_hog_klarhet`) och `camera.cam5`. `sasong`: julstjärnor, jullampa, gran och Louise julstjärna (light + switch). Frys- och kylgivarna finns inte i registret och kunde inte märkas.
+- 2.5 27 automationer fick `medvetet_av`. Det är de 24 avstängda och de 3 `animal_*` som Frigate-paketet slår av och på.
+- 2.6 `diagnostics_automation_drift` väljer via etiketter (makrot `automation_drift()`). 318 rester i registret (restored, unavailable) räknas som info i `orphaned_count`.
+- 2.7 `extra/diagnostik_validate.py` körs i pre-commit och läser bara entitets-, enhets- och etikettregistret.
+- Tillägg: regeln `leaks()` (alla `moisture`-givare som är på) visas först i översikten och i `system_health`. Den saknades helt. Tidigare kontrollerades bara att läckagegivaren var tillgänglig.
+
+Nya fynd:
+- `binary_sensor.diskmaskin_lackage` har varit `on` sedan 2026-12-11 21:07 svensk tid.
+- `camera.cam6/8/9/10` (Frigate) var rester i registret och togs bort 2026-12-13. Frigate levererar övriga entiteter (43 per kamera) för alla fem kamerorna, men videoström bara för cam5. Dashboards använder Reolinks strömmar.
+- 318 borttagna automationer låg kvar i entitetsregistret och togs bort 2026-12-13.
+- `light.lightbulb` kommer från IKEA-hubben via HomeKit och tas bort i IKEA-appen.
+- Frys och kyl får nya givare senare. Då ska de märkas `kritisk` och få rum.
+- Läckagegivaren vid diskmaskinen visar läckage även i IKEA-appen utan att det läcker. Givaren behöver felsökas eller bytas.
+- `sensor.frigate_health_cam9` visar `Fel` (hänger ihop med felen om `value_json` för cam9/10).
 
 ### Beslutspunkt B-09 – Python-integration eller YAML
 

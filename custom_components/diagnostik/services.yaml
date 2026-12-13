@@ -1,0 +1,59 @@
+kvittera:
+  name: Kvittera
+  description: Markera ett eller flera problem som sedda. Fel påminner igen efter 24 h, varningar efter 7 dygn.
+  fields:
+    id:
+      name: Problem-id
+      description: Id från attributet problem på sensor.diagnostik_problem. Kan vara en lista.
+      required: true
+      example: tillganglighet.light.hall_byra
+      selector:
+        text:
+          multiple: true
+
+kvittera_alla:
+  name: Kvittera alla
+  description: Kvittera alla nya problem.
+
+tysta:
+  name: Tysta
+  description: Dölj ett problem en tid. Kritiska problem kan inte tystas tills vidare.
+  fields:
+    id:
+      name: Problem-id
+      required: true
+      example: tillganglighet.light.hall_byra
+      selector:
+        text:
+          multiple: true
+    tid:
+      name: Tid
+      required: true
+      default: 7d
+      selector:
+        select:
+          options:
+            - 1d
+            - 7d
+            - 30d
+            - tills_vidare
+    anledning:
+      name: Anledning
+      example: Lampan är trasig, ny beställd
+      selector:
+        text:
+
+hav:
+  name: Häv tystnad
+  description: Visa ett tystat problem igen.
+  fields:
+    id:
+      name: Problem-id
+      required: true
+      selector:
+        text:
+          multiple: true
+
+utvardera:
+  name: Utvärdera nu
+  description: Kör alla regler direkt i stället för att vänta på nästa ändring.

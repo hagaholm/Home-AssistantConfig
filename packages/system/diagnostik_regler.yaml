@@ -1,0 +1,133 @@
+####################################################################
+# Problemregistret: regler för custom_components/diagnostik
+# Se docs/system_diagnostik/PLAN_PROBLEMREGISTER.md §4.3
+#
+# Reglerna väljer ut entiteter via domän, device_class, rum och etiketter.
+# Lägg ALDRIG till listor över enskilda lampor eller givare här. Använd i stället:
+#   - etiketten diagnostik_ignorera  för att undanta en entitet
+#   - etiketten kritisk              för att höja till fel (kan inte tystas tills vidare)
+#   - etiketten medvetet_av          för automationer som ska vara av
+#   - etiketten sasong               för julbelysning m.m. (bevakas bara när säsongsbrytaren är på)
+#
+# Nya regler startar på nivån info och höjs efter genomgång (§6 Risker).
+####################################################################
+
+diagnostik:
+  sasong_brytare: input_boolean.christmas_light
+
+  lankar:
+    belysning: /lovelace-debug/belysning
+    klimat: /lovelace-debug/klimat
+    ventilation: /lovelace-debug/ventilation
+    kameror: /lovelace-debug/sakerhet
+    natverk: /lovelace-debug/natverk
+    givare: /lovelace-debug/sensorer
+    automationer: /lovelace-debug/automationer-drift
+    system: /lovelace-debug/systemhalsa
+
+  regler:
+    # Entiteter med rum som varit unavailable i 10 min. Grupper, diagnostik-/
+    # konfigurationsentiteter och entiteter utan rum ingår inte.
+    tillganglighet:
+      efter_minuter: 10
+      niva: info
+
+    # Mätande givare med rum som inte rapporterat på 60 min.
+    farskhet:
+      max_minuter: 60
+      niva: info
+
+    batteri:
+      info_under: 20
+      varning_under: 10
+
+    lackage: {}
+
+    uppdatering:
+      niva: info
+
+    automation_av:
+      niva: varning
+
+    # Befintliga diagnossensorer. Logiken för varför ligger kvar i respektive paket (B-08).
+    # Fas 4 flyttar över områdena och tar bort dubbletter mot de generella reglerna.
+    delsystem:
+      - entity: sensor.diagnostics_lights_health
+        namn: Belysning
+        omrade: belysning
+        lagen: { Fel: fel, Varning: varning }
+        detalj: active_issues
+
+      - entity: sensor.lights_debug_*
+        omrade: belysning
+        attribut: reality_status
+        borjar_med: { Avvikelse: varning }
+
+      - entity: sensor.diagnostics_climate_health
+        namn: Klimat
+        omrade: klimat
+        lagen: { Fel: fel, Varning: varning }
+        detalj: active_issues
+
+      - entity: sensor.diagnostics_ventilation
+        namn: Ventilation
+        omrade: ventilation
+        lagen: { Varning: varning, Data saknas: varning }
+        detalj: reason
+
+      - entity: sensor.diagnostics_frigate_health
+        namn: Kameror & Frigate
+        omrade: kameror
+        lagen: { Fel: fel, Varning: varning }
+        detalj: reason
+
+      - entity: sensor.diagnostics_network_health
+        namn: Nätverk
+        omrade: natverk
+        lagen: { Fel: fel, Varning: varning }
+        detalj: active_issues
+
+      - entity: sensor.diagnostics_sensors_health
+        namn: Givare
+        omrade: givare
+        lagen: { Fel: fel, Varning: varning }
+        detalj: active_issues
+
+      - entity: sensor.diagnostics_temperature_alerts
+        namn: Temperaturlarm
+        omrade: klimat
+        lagen: { Larmvillkor uppfyllt: varning, Data saknas: varning }
+        detalj: reason
+        lank: /lovelace-debug/system-infrastruktur-varfor
+
+      - entity: sensor.diagnostics_offline_alerts
+        namn: Offline-larm
+        omrade: natverk
+        lagen: { Offline-larm: varning }
+        detalj: device_states
+
+      - entity: input_boolean.*_reading_missing_alarm
+        omrade: givare
+        lagen: { "on": varning }
+
+####################################################################
+# Vakt (fas 3.6): larmar om problemregistret självt slutar fungera.
+# Ligger i YAML så att den fungerar även om integrationen inte laddas.
+####################################################################
+template:
+  - binary_sensor:
+      - name: Diagnostik vakt
+        unique_id: diagnostik_vakt
+        device_class: problem
+        state: >-
+          {% set s = states.sensor.diagnostik_problem %}
+          {{ s is none
+             or s.state in ['unknown', 'unavailable']
+             or (now() - s.last_updated).total_seconds() > 900 }}
+        attributes:
+          reason: >-
+            {% set s = states.sensor.diagnostik_problem %}
+            {% if s is none %}sensor.diagnostik_problem finns inte (integrationen diagnostik har inte laddats)
+            {% elif s.state in ['unknown', 'unavailable'] %}sensor.diagnostik_problem är {{ s.state }}
+            {% elif (now() - s.last_updated).total_seconds() > 900 %}Ingen utvärdering sedan {{ as_local(s.last_updated).strftime('%H:%M') }}
+            {% else %}OK{% endif %}

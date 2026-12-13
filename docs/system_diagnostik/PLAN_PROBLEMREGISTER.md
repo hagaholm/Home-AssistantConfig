@@ -26,7 +26,7 @@
 | B-06 | Gränssnittet byggs först med inbyggda kort. HACS-kort får användas senare. | 2026-12-11 |
 | B-07 | Regler väljer ut enheter, de räknar inte upp dem (se §4.3) | 2026-12-12 |
 | B-08 | Logiken som förklarar *varför* ett delsystem är i ett visst läge ligger kvar i respektive pakets YAML. Problemregistret läser bara resultatet. | 2026-12-12 |
-| B-09 | **Öppet:** livscykel och liggare i en egen Python-integration (rekommenderas) eller i YAML. Avgörs före fas 3. | – |
+| B-09 | Livscykel och liggare i en egen Python-integration, `custom_components/diagnostik` | 2026-12-13 |
 
 ## 3. Nuläge (kontrollerat 2026-12-10/11)
 
@@ -196,6 +196,16 @@ Avgörs innan fas 3. Rekommendation: en egen integration `custom_components/diag
 | 3.7 | Enhetstester för livscykeln (kvittens, påminnelse, problem som slår av och på, tystnad, rensning) |
 
 **Klart när:** testerna passerar och `sensor.diagnostik_problem` visar samma problem som dagens sensorer, plus de nya generella reglerna.
+
+**Status 2026-12-13: kod klar, väntar på omstart av HA.**
+- `custom_components/diagnostik/`: `lifecycle.py` (livscykel och liggare, ren Python), `rules.py` (reglerna), `sensor.py`, `binary_sensor.py`, `services.yaml`.
+- Regelfil: `packages/system/diagnostik_regler.yaml` (nyckeln `diagnostik:`) med vakten `binary_sensor.diagnostik_vakt`.
+- Liggaren sparas i `.storage/diagnostik.liggare` via HA:s Store.
+- Utvärdering: vid tillståndsändring (max var 15:e sekund, egna sensorer ignoreras) och var 5:e minut.
+- Tjänster: `diagnostik.kvittera`, `kvittera_alla`, `tysta`, `hav`, `utvardera`.
+- Enhetstester: `tests/diagnostik/test_lifecycle.py`, 21 tester, alla gröna (`py -m unittest discover -s tests/diagnostik`).
+- Nya regler startar på `info`. Undantag: läckage (fel), `automation_av` (varning, som dagens drift) och delsystemen, som behåller dagens nivåer.
+- Kvar efter omstart: jämföra `sensor.diagnostik_problem` med dagens sensorer och justera brus från `tillganglighet` och `farskhet`.
 
 ### Fas 4 – Flytta över områdena
 

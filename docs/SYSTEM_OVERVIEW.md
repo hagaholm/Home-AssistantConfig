@@ -389,7 +389,9 @@ Run `py extra/ha_docs_sync.py` to refresh it.
   - [packages/frigate/diagnostics.yaml](packages/frigate/diagnostics.yaml)
   - [packages/frigate/frigate_alerts_when_away.yaml](packages/frigate/frigate_alerts_when_away.yaml)
   - [packages/frigate/frigate_animal_detected.yaml](packages/frigate/frigate_animal_detected.yaml)
+  - [packages/frigate/frigate_detection_score.yaml](packages/frigate/frigate_detection_score.yaml)
   - [packages/frigate/frigate_face_detection.yaml](packages/frigate/frigate_face_detection.yaml)
+  - [packages/frigate/frigate_health.yaml](packages/frigate/frigate_health.yaml)
   - [packages/frigate/frigate_intruder_alarm.yaml](packages/frigate/frigate_intruder_alarm.yaml)
   - [packages/frigate/frigate_media.yaml](packages/frigate/frigate_media.yaml)
   - [packages/frigate/frigate_person_detected.yaml](packages/frigate/frigate_person_detected.yaml)
@@ -473,12 +475,15 @@ Run `py extra/ha_docs_sync.py` to refresh it.
 - **packages/system/**
   - [packages/system/diagnostic_controls.yaml](packages/system/diagnostic_controls.yaml)
   - [packages/system/diagnostics.yaml](packages/system/diagnostics.yaml)
+  - [packages/system/diagnostik_regler.yaml](packages/system/diagnostik_regler.yaml)
   - [packages/system/sensor_reading_missing.yaml](packages/system/sensor_reading_missing.yaml)
   - [packages/system/system_info.yaml](packages/system/system_info.yaml)
   - [packages/system/ui_generator.yaml](packages/system/ui_generator.yaml)
 - **packages/ventilation/**
   - [packages/ventilation/diagnostics.yaml](packages/ventilation/diagnostics.yaml)
+  - [packages/ventilation/exhaust_air.yaml](packages/ventilation/exhaust_air.yaml)
   - [packages/ventilation/fan.yaml](packages/ventilation/fan.yaml)
+  - [packages/ventilation/reserve_control.yaml](packages/ventilation/reserve_control.yaml)
   - [packages/ventilation/ventilation_system.yaml](packages/ventilation/ventilation_system.yaml)
   - [packages/ventilation/ventilation_tuning.yaml](packages/ventilation/ventilation_tuning.yaml)
 - **packages/wiim/**

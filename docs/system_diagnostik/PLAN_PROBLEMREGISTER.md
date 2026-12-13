@@ -197,7 +197,7 @@ Avgörs innan fas 3. Rekommendation: en egen integration `custom_components/diag
 
 **Klart när:** testerna passerar och `sensor.diagnostik_problem` visar samma problem som dagens sensorer, plus de nya generella reglerna.
 
-**Status 2026-12-13: kod klar, väntar på omstart av HA.**
+**Status 2026-12-13: klar och i drift.**
 - `custom_components/diagnostik/`: `lifecycle.py` (livscykel och liggare, ren Python), `rules.py` (reglerna), `sensor.py`, `binary_sensor.py`, `services.yaml`.
 - Regelfil: `packages/system/diagnostik_regler.yaml` (nyckeln `diagnostik:`) med vakten `binary_sensor.diagnostik_vakt`.
 - Liggaren sparas i `.storage/diagnostik.liggare` via HA:s Store.
@@ -205,7 +205,9 @@ Avgörs innan fas 3. Rekommendation: en egen integration `custom_components/diag
 - Tjänster: `diagnostik.kvittera`, `kvittera_alla`, `tysta`, `hav`, `utvardera`.
 - Enhetstester: `tests/diagnostik/test_lifecycle.py`, 21 tester, alla gröna (`py -m unittest discover -s tests/diagnostik`).
 - Nya regler startar på `info`. Undantag: läckage (fel), `automation_av` (varning, som dagens drift) och delsystemen, som behåller dagens nivåer.
-- Kvar efter omstart: jämföra `sensor.diagnostik_problem` med dagens sensorer och justera brus från `tillganglighet` och `farskhet`.
+- Verifierad live 2026-12-13 efter omstart: vakten OK, regelfel inga. Tysta/häv provat. 41 aktiva problem: 1 fel (läckage), 1 varning (LUMI-batteri 0 %), 39 info (35 enheter som inte svarar, bland annat 13 taklampor i hallen, Harmony Hub, flera Aqara-givare samt delar av Frigate och Reolink).
+- Avläsningslarmen för frys och kyl är tystade tills vidare i registret ("Inga givare i frys/kyl ännu"), eftersom Mute Center inte läses förrän i fas 4.2.
+- Att göra i fas 4: Frigates enheter (Cam5, Cam6) hamnar i området `givare`, eftersom området väljs efter domän. Lägg till område efter integration (frigate, reolink → kameror).
 
 ### Fas 4 – Flytta över områdena
 

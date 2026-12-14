@@ -30,6 +30,7 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    ETIKETT_KRITISK,
     DEBOUNCE_SEKUNDER,
     DOMAIN,
     INTERVALL_SEKUNDER,
@@ -71,6 +72,7 @@ REGLER_SCHEMA = vol.Schema(
                 vol.Optional("efter_minuter", default=10): vol.Coerce(int),
                 vol.Optional("niva", default="info"): NIVA,
                 vol.Optional("domanomraden", default={}): {cv.string: OMRADE},
+                vol.Optional("integrationsomraden", default={}): {cv.string: OMRADE},
             }
         ),
         vol.Optional("farskhet", default={}): vol.Schema(
@@ -79,7 +81,16 @@ REGLER_SCHEMA = vol.Schema(
                 vol.Optional("device_classes", default=["temperature", "humidity", "illuminance"]): [cv.string],
                 vol.Optional("max_minuter", default=60): vol.Coerce(int),
                 vol.Optional("kraver_rum", default=True): cv.boolean,
+                vol.Optional("ta_med_oregistrerade", default=True): cv.boolean,
                 vol.Optional("niva", default="varning"): NIVA,
+            }
+        ),
+        vol.Optional("natverk", default={}): vol.Schema(
+            {
+                vol.Optional("aktiv", default=True): cv.boolean,
+                vol.Optional("efter_minuter", default=5): vol.Coerce(int),
+                vol.Optional("niva", default="varning"): NIVA,
+                vol.Optional("integrationer", default=["esphome"]): [cv.string],
             }
         ),
         vol.Optional("batteri", default={}): vol.Schema(
@@ -122,6 +133,12 @@ STANDARD_DOMANOMRADEN = {
     "binary_sensor": "givare",
 }
 
+STANDARD_INTEGRATIONSOMRADEN = {
+    "frigate": "kameror",
+    "reolink": "kameror",
+    "esphome": "natverk",
+}
+
 PROBLEM_ID = vol.All(cv.ensure_list, [cv.string])
 
 EGNA_PREFIX = (f"sensor.{DOMAIN}_", f"binary_sensor.{DOMAIN}_")
@@ -147,6 +164,10 @@ class Diagnostik:
             **regler["tillganglighet"]["domanomraden"],
         }
         regler["tillganglighet"]["sasong_brytare"] = conf.get("sasong_brytare")
+        regler["tillganglighet"]["integrationsomraden"] = {
+            **STANDARD_INTEGRATIONSOMRADEN,
+            **regler["tillganglighet"]["integrationsomraden"],
+        }
 
     async def async_ladda(self) -> None:
         self.liggare = Liggare.fran_lagring(await self.store.async_load())
@@ -213,13 +234,25 @@ class Diagnostik:
         return {"kvitterade": antal}
 
     async def async_tysta(self, call: ServiceCall) -> None:
-        for pid in call.data["id"]:
-            self._kor(self.liggare.tysta, pid, call.data["tid"], call.data.get("anledning", ""), time.time())
+        nu = time.time()
+        tid, anledning = call.data["tid"], call.data.get("anledning", "")
+        for pid in call.data.get("id", []):
+            self._kor(self.liggare.tysta, pid, tid, anledning, nu)
+        ent_reg = er.async_get(self.hass)
+        for eid in call.data.get("entity_id", []):
+            post = ent_reg.async_get(eid)
+            kritisk = post is not None and ETIKETT_KRITISK in post.labels
+            self._kor(self.liggare.tysta_entitet, eid, tid, anledning, nu, kritisk)
         await self._efter_atgard()
 
     async def async_hav(self, call: ServiceCall) -> None:
-        for pid in call.data["id"]:
-            self._kor(self.liggare.hav, pid)
+        for pid in call.data.get("id", []):
+            if pid.startswith("entitet."):
+                self._kor(self.liggare.hav_entitet, pid.removeprefix("entitet."))
+            else:
+                self._kor(self.liggare.hav, pid)
+        for eid in call.data.get("entity_id", []):
+            self._kor(self.liggare.hav_entitet, eid)
         await self._efter_atgard()
 
     @staticmethod
@@ -247,15 +280,27 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         DOMAIN,
         "tysta",
         diag.async_tysta,
-        vol.Schema(
-            {
-                vol.Required("id"): PROBLEM_ID,
-                vol.Required("tid"): vol.In(list(TYSTNADER)),
-                vol.Optional("anledning", default=""): cv.string,
-            }
+        vol.All(
+            vol.Schema(
+                {
+                    vol.Optional("id"): PROBLEM_ID,
+                    vol.Optional("entity_id"): cv.entity_ids,
+                    vol.Required("tid"): vol.In(list(TYSTNADER)),
+                    vol.Optional("anledning", default=""): cv.string,
+                }
+            ),
+            cv.has_at_least_one_key("id", "entity_id"),
         ),
     )
-    hass.services.async_register(DOMAIN, "hav", diag.async_hav, vol.Schema({vol.Required("id"): PROBLEM_ID}))
+    hass.services.async_register(
+        DOMAIN,
+        "hav",
+        diag.async_hav,
+        vol.All(
+            vol.Schema({vol.Optional("id"): PROBLEM_ID, vol.Optional("entity_id"): cv.entity_ids}),
+            cv.has_at_least_one_key("id", "entity_id"),
+        ),
+    )
     async def _utvardera(_call: ServiceCall) -> None:
         await diag.async_utvardera()
 

@@ -177,6 +177,62 @@ class TestLivscykel(unittest.TestCase):
         ny = lc.Liggare.fran_lagring({"poster": [{"okant": 1}]})
         self.assertEqual(ny.poster, {})
 
+    # ------------------------------------------------ tystnad per entitet
+    def test_entitetstystnad_galler_framtida_problem(self):
+        self.l.tysta_entitet("light.hall", "tills_vidare", "migrerad", self.t)
+        p = problem()
+        self.steg(MIN, p)
+        self.assertEqual(self.l.lage(p.id, self.t), "tystat")
+        self.assertEqual(self.l.problemlista(self.t), [])
+
+    def test_enhetsproblem_tystas_bara_om_alla_entiteter_ar_tystade(self):
+        p = lc.Problem(id="tillganglighet.enhet.x", regel="tillganglighet", omrade="givare", niva="info",
+                       titel="X", entity_id="sensor.a", entiteter=["sensor.a", "sensor.b"])
+        self.l.tysta_entitet("sensor.a", "7d", "", self.t)
+        self.steg(0, p)
+        self.assertEqual(self.l.lage(p.id, self.t), "nytt")
+        self.l.tysta_entitet("sensor.b", "7d", "", self.t)
+        self.assertEqual(self.l.lage(p.id, self.t), "tystat")
+
+    def test_entitetstystnad_loper_ut(self):
+        self.l.tysta_entitet("light.hall", "1d", "", self.t)
+        p = problem()
+        self.steg(0, p)
+        self.steg(DYGN + MIN, p)
+        self.assertEqual(self.l.lage(p.id, self.t), "nytt")
+        self.assertNotIn("light.hall", self.l.entitetstystnader)
+
+    def test_kritisk_entitet_kan_inte_tystas_tills_vidare(self):
+        with self.assertRaises(lc.DiagnostikFel):
+            self.l.tysta_entitet("binary_sensor.lacka", "tills_vidare", "", self.t, kritisk=True)
+
+    def test_hav_entitet(self):
+        self.l.tysta_entitet("light.hall", "tills_vidare", "", self.t)
+        self.l.hav_entitet("light.hall")
+        p = problem()
+        self.steg(0, p)
+        self.assertEqual(self.l.lage(p.id, self.t), "nytt")
+        with self.assertRaises(lc.DiagnostikFel):
+            self.l.hav_entitet("light.hall")
+
+    def test_entitetstystnad_foreslas_havas_efter_3_dygn_ok(self):
+        p = problem()
+        self.steg(0, p)
+        self.l.tysta_entitet("light.hall", "tills_vidare", "", self.t)
+        self.steg(MIN)
+        rad = [r for r in self.l.tystade(self.t) if r["id"] == "entitet.light.hall"][0]
+        self.assertFalse(rad["foreslas_havas"])
+        self.steg(3 * DYGN)
+        rad = [r for r in self.l.tystade(self.t) if r["id"] == "entitet.light.hall"][0]
+        self.assertTrue(rad["foreslas_havas"])
+
+    def test_entitetstystnad_sparas_och_rensas(self):
+        self.l.tysta_entitet("light.hall", "tills_vidare", "x", self.t)
+        ny = lc.Liggare.fran_lagring(self.l.till_lagring())
+        self.assertTrue(ny.entitet_tystad("light.hall", self.t))
+        ny.rensa_entiteter({"light.annan"})
+        self.assertFalse(ny.entitet_tystad("light.hall", self.t))
+
     def test_okand_niva_avvisas(self):
         with self.assertRaises(ValueError):
             problem(niva="kritiskt")

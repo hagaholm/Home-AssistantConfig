@@ -16,7 +16,7 @@ from .const import DOMAIN, OMRADEN, SIGNAL_UPPDATERAD
 from .lifecycle import NIVA_RANG
 
 STORA_ATTRIBUT = frozenset(
-    {"problem", "tystade", "foreslas_havas", "utvarderad", "regelfel", "nya", "kvitterade"}
+    {"problem", "tystade", "foreslas_havas", "utvarderad", "regelfel", "nya", "kvitterade", "tystade_entiteter"}
 )
 
 
@@ -98,6 +98,7 @@ class ProblemSensor(_Bas):
             "problem": [_rad(r) for r in lista],
             "tystade": [_rad(r) for r in tystade],
             "foreslas_havas": [r["id"] for r in tystade if r["foreslas_havas"]],
+            "tystade_entiteter": self.diag.liggare.tystade_entiteter(nu),
             "utvarderad": _iso(self.diag.utvarderad),
             "regelfel": self.diag.regelfel or None,
         }

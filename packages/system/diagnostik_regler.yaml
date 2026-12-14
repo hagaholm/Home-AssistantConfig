@@ -8,6 +8,10 @@
 #   - etiketten kritisk              för att höja till fel (kan inte tystas tills vidare)
 #   - etiketten medvetet_av          för automationer som ska vara av
 #   - etiketten sasong               för julbelysning m.m. (bevakas bara när säsongsbrytaren är på)
+#   - etiketten natverksnod          för statusgivare för nätverksnoder (Online/Offline)
+#
+# Tysta något: tjänsten diagnostik.tysta med id (ett problem) eller entity_id
+# (allt som rör entiteten, även framtida problem). Ersätter Mute Center (fas 4).
 #
 # Nya regler startar på nivån info och höjs efter genomgång (§6 Risker).
 ####################################################################
@@ -36,6 +40,16 @@ diagnostik:
     farskhet:
       max_minuter: 60
       niva: info
+      # Tellstick-givare kan inte få rum; de tas med om de har device_class (customize.yaml).
+      ta_med_oregistrerade: true
+
+    # Entiteter märkta natverksnod som är Offline/off/not_home/unavailable i 5 min,
+    # samt ESPHome-enheter där alla entiteter är unavailable.
+    # kritisk (t.ex. kamerornas statusgivare) ger fel.
+    natverk:
+      efter_minuter: 5
+      niva: varning
+      integrationer: [esphome]
 
     batteri:
       info_under: 20
@@ -51,6 +65,8 @@ diagnostik:
 
     # Befintliga diagnossensorer. Logiken för varför ligger kvar i respektive paket (B-08).
     # Fas 4 flyttar över områdena och tar bort dubbletter mot de generella reglerna.
+    # Nätverk och givare är överflyttade (2026-12-13): diagnostics_network_health och
+    # diagnostics_sensor_freshness läser nu registret och får inte stå här (dubbelräkning).
     delsystem:
       - entity: sensor.diagnostics_lights_health
         namn: Belysning
@@ -80,18 +96,6 @@ diagnostik:
         omrade: kameror
         lagen: { Fel: fel, Varning: varning }
         detalj: reason
-
-      - entity: sensor.diagnostics_network_health
-        namn: Nätverk
-        omrade: natverk
-        lagen: { Fel: fel, Varning: varning }
-        detalj: active_issues
-
-      - entity: sensor.diagnostics_sensors_health
-        namn: Givare
-        omrade: givare
-        lagen: { Fel: fel, Varning: varning }
-        detalj: active_issues
 
       - entity: sensor.diagnostics_temperature_alerts
         namn: Temperaturlarm
@@ -131,3 +135,57 @@ template:
             {% elif s.state in ['unknown', 'unavailable'] %}sensor.diagnostik_problem är {{ s.state }}
             {% elif (now() - s.last_updated).total_seconds() > 900 %}Ingen utvärdering sedan {{ as_local(s.last_updated).strftime('%H:%M') }}
             {% else %}OK{% endif %}
+
+####################################################################
+# Tillfälliga åtgärdsskript tills åtgärdspanelen i fas 5 finns.
+# Körs från Diagnostik → Övervakningskontroll; fälten visas i dialogen.
+####################################################################
+script:
+  diagnostik_tysta:
+    alias: Diagnostik – tysta entitet
+    icon: mdi:bell-off-outline
+    mode: queued
+    fields:
+      entitet:
+        name: Entitet
+        required: true
+        selector:
+          entity:
+            multiple: true
+      tid:
+        name: Tid
+        required: true
+        default: 7d
+        selector:
+          select:
+            options:
+              - 1d
+              - 7d
+              - 30d
+              - tills_vidare
+      anledning:
+        name: Anledning
+        selector:
+          text:
+    sequence:
+      - action: diagnostik.tysta
+        data:
+          entity_id: "{{ entitet }}"
+          tid: "{{ tid }}"
+          anledning: "{{ anledning | default('') }}"
+
+  diagnostik_hav:
+    alias: Diagnostik – häv tystnad
+    icon: mdi:bell-ring-outline
+    mode: queued
+    fields:
+      entitet:
+        name: Entitet
+        required: true
+        selector:
+          entity:
+            multiple: true
+    sequence:
+      - action: diagnostik.hav
+        data:
+          entity_id: "{{ entitet }}"

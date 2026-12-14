@@ -1069,27 +1069,16 @@ views:
             name: Ute friggebod
 
       - type: heading
-        heading: 🔕 Lokala Mute-switchar (Klimatsensorer)
+        heading: 🔕 Tysta klimatgivare
 
       - type: entities
-        title: Övervakningskontroll Klimat
-        state_color: true
+        title: Tysta via problemregistret
         entities:
-          - entity: input_boolean.monitor_sensor_badrum_temperatur
-            name: Badrum temperatur & fukt
-          - entity: input_boolean.monitor_sensor_tvattstuga_temperature
-            name: Tvättstuga temperatur & fukt
-          - entity: input_boolean.monitor_sensor_varmepump_temperature
-            name: Värmepump temperatur
-          - entity: input_boolean.monitor_sensor_hall_temperatur
-            name: Hall temperatur & fukt
-          - entity: input_boolean.monitor_sensor_forrad_temperature
-            name: Förråd temperatur & fukt
-          - entity: input_boolean.monitor_sensor_friggebod_temperatur
-            name: Friggebod temperatur & fukt
-          - entity: input_boolean.monitor_sensor_garage_temperature
-            name: Garage temperatur & fukt
-          - entity: input_boolean.monitor_sensor_uterum_temperatur
-            name: Uterum temperatur & fukt
-          - entity: input_boolean.monitor_sensor_ute_friggebod_temperature
-            name: Ute friggebod temperatur & fukt
+          - entity: script.diagnostik_tysta
+            name: Tysta en givare
+          - entity: script.diagnostik_hav
+            name: Häv tystnad
+          - type: weblink
+            name: Se allt som är tystat
+            url: /lovelace-debug/overvakningskontroll
+            icon: mdi:bell-cancel-outline

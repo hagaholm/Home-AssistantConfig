@@ -10,138 +10,34 @@
 #
 
 template:
-  - trigger:
-      - platform: homeassistant
-        event: start
-      - platform: time_pattern
-        minutes: "/5"
-    sensor:
+  - sensor:
+      # Förklaringssensor (fas 4): läser problemregistret, inga entitetslistor.
+      # Regeln farskhet/tillganglighet i packages/system/diagnostik_regler.yaml väljer
+      # givarna via device_class och rum. Tysta med diagnostik.tysta (entity_id).
       - name: diagnostics_sensor_freshness
         unique_id: diagnostics_sensor_freshness
         icon: >-
           {% if this.state == 'OK' %}mdi:clock-check-outline
           {% else %}mdi:clock-alert-outline{% endif %}
         state: >-
-          {% set monitored = [
-            {'name': 'Frys temperatur', 'entity': 'sensor.frys_temperature', 'mute': 'input_boolean.monitor_sensor_frys_temperature'},
-            {'name': 'Kyl temperatur', 'entity': 'sensor.kyl_temperature', 'mute': 'input_boolean.monitor_sensor_kyl_temperature'},
-            {'name': 'Badrum temperatur', 'entity': 'sensor.badrum_temperatur', 'mute': 'input_boolean.monitor_sensor_badrum_temperatur'},
-            {'name': 'Badrum luftfuktighet', 'entity': 'sensor.badrum_luftfuktighet', 'mute': 'input_boolean.monitor_sensor_badrum_temperatur'},
-            {'name': 'Tvättstuga temperatur', 'entity': 'sensor.tvattstuga_temperature', 'mute': 'input_boolean.monitor_sensor_tvattstuga_temperature'},
-            {'name': 'Tvättstuga luftfuktighet', 'entity': 'sensor.tvattstuga_humidity', 'mute': 'input_boolean.monitor_sensor_tvattstuga_temperature'},
-            {'name': 'Värmepump temperatur', 'entity': 'sensor.varmepump_temperature', 'mute': 'input_boolean.monitor_sensor_varmepump_temperature'},
-            {'name': 'Hall temperatur', 'entity': 'sensor.hall_temperatur', 'mute': 'input_boolean.monitor_sensor_hall_temperatur'},
-            {'name': 'Hall luftfuktighet', 'entity': 'sensor.hall_luftfuktighet', 'mute': 'input_boolean.monitor_sensor_hall_temperatur'},
-            {'name': 'Garage temperatur', 'entity': 'sensor.garage_temperature', 'mute': 'input_boolean.monitor_sensor_garage_temperature'},
-            {'name': 'Garage luftfuktighet', 'entity': 'sensor.garage_humidity', 'mute': 'input_boolean.monitor_sensor_garage_temperature'},
-            {'name': 'Förråd temperatur', 'entity': 'sensor.forrad_temperature', 'mute': 'input_boolean.monitor_sensor_forrad_temperature'},
-            {'name': 'Förråd luftfuktighet', 'entity': 'sensor.forrad_luftfuktighet', 'mute': 'input_boolean.monitor_sensor_forrad_temperature'},
-            {'name': 'Friggebod temperatur', 'entity': 'sensor.friggebod_temperatur', 'mute': 'input_boolean.monitor_sensor_friggebod_temperatur'},
-            {'name': 'Friggebod luftfuktighet', 'entity': 'sensor.friggebod_luftfuktighet', 'mute': 'input_boolean.monitor_sensor_friggebod_temperatur'},
-            {'name': 'Ute friggebod temperatur', 'entity': 'sensor.ute_friggebod_temperature', 'mute': 'input_boolean.monitor_sensor_ute_friggebod_temperature'},
-            {'name': 'Ute friggebod luftfuktighet', 'entity': 'sensor.ute_friggebod_humidity', 'mute': 'input_boolean.monitor_sensor_ute_friggebod_temperature'},
-            {'name': 'Uterum temperatur', 'entity': 'sensor.uterum_temperatur', 'mute': 'input_boolean.monitor_sensor_uterum_temperatur'},
-            {'name': 'Uterum luftfuktighet', 'entity': 'sensor.uterum_luftfuktighet', 'mute': 'input_boolean.monitor_sensor_uterum_temperatur'},
-            {'name': 'Utomhus ljusstyrka', 'entity': 'sensor.ljusstyrka', 'mute': 'input_boolean.monitor_sensor_ljusstyrka'},
-            {'name': 'Utomhus ljusstyrka råvärde', 'entity': 'sensor.ljusstyrka_measured', 'mute': 'input_boolean.monitor_sensor_ljusstyrka'},
-            {'name': 'Kök ljusnivå', 'entity': 'sensor.kokets_ljusniva', 'mute': 'input_boolean.monitor_sensor_ljusstyrka'},
-            {'name': 'Hall ljusnivå', 'entity': 'sensor.hall_ljusniva', 'mute': 'input_boolean.monitor_sensor_ljusstyrka'},
-            {'name': 'Vardagsrum ljusnivå', 'entity': 'sensor.vardagsrum_ljusniva', 'mute': 'input_boolean.monitor_sensor_ljusstyrka'}
-          ] %}
-          {% set freshness = namespace(stale=[]) %}
-          {% for item in monitored %}
-            {% if not is_state(item.mute, 'off') %}
-              {% set source = states[item.entity] %}
-              {% if source is none or source.state in ['unknown', 'unavailable', ''] or (as_timestamp(now()) - as_timestamp(source.last_reported, 0)) > 3600 %}
-                {% set freshness.stale = freshness.stale + [item.name] %}
-              {% endif %}
-            {% endif %}
-          {% endfor %}
-          {% set leak_sensor = states['binary_sensor.diskmaskin_lackage'] %}
-          {% if leak_sensor is none or leak_sensor.state in ['unknown', 'unavailable', ''] %}
-            {% set freshness.stale = freshness.stale + ['Diskmaskin läckagesensor'] %}
-          {% endif %}
-          {% if freshness.stale %}Varning{% else %}OK{% endif %}
+          {% set omr = states('sensor.diagnostik_givare') %}
+          {% set p = state_attr('sensor.diagnostik_givare', 'problem') or [] %}
+          {% if omr in ['unknown', 'unavailable'] %}Data saknas
+          {% elif p | selectattr('niva', 'in', ['fel', 'varning']) | list %}Varning
+          {% elif p %}Info
+          {% else %}OK{% endif %}
         attributes:
-          reason: "Givare i listan nedan saknar data eller har inte rapporterat på minst 60 minuter; läckagesensorn kontrolleras för tillgänglighet"
+          reason: >-
+            Läser problemregistret (sensor.diagnostik_givare): givare med rum som inte
+            rapporterat på 60 min eller är otillgängliga, och uteblivna avläsningar
           stale_sensors: >-
-            {% set monitored = [
-              {'name': 'Frys temperatur', 'entity': 'sensor.frys_temperature', 'mute': 'input_boolean.monitor_sensor_frys_temperature'},
-              {'name': 'Kyl temperatur', 'entity': 'sensor.kyl_temperature', 'mute': 'input_boolean.monitor_sensor_kyl_temperature'},
-              {'name': 'Badrum temperatur', 'entity': 'sensor.badrum_temperatur', 'mute': 'input_boolean.monitor_sensor_badrum_temperatur'},
-              {'name': 'Badrum luftfuktighet', 'entity': 'sensor.badrum_luftfuktighet', 'mute': 'input_boolean.monitor_sensor_badrum_temperatur'},
-              {'name': 'Tvättstuga temperatur', 'entity': 'sensor.tvattstuga_temperature', 'mute': 'input_boolean.monitor_sensor_tvattstuga_temperature'},
-              {'name': 'Tvättstuga luftfuktighet', 'entity': 'sensor.tvattstuga_humidity', 'mute': 'input_boolean.monitor_sensor_tvattstuga_temperature'},
-              {'name': 'Värmepump temperatur', 'entity': 'sensor.varmepump_temperature', 'mute': 'input_boolean.monitor_sensor_varmepump_temperature'},
-              {'name': 'Hall temperatur', 'entity': 'sensor.hall_temperatur', 'mute': 'input_boolean.monitor_sensor_hall_temperatur'},
-              {'name': 'Hall luftfuktighet', 'entity': 'sensor.hall_luftfuktighet', 'mute': 'input_boolean.monitor_sensor_hall_temperatur'},
-              {'name': 'Garage temperatur', 'entity': 'sensor.garage_temperature', 'mute': 'input_boolean.monitor_sensor_garage_temperature'},
-              {'name': 'Garage luftfuktighet', 'entity': 'sensor.garage_humidity', 'mute': 'input_boolean.monitor_sensor_garage_temperature'},
-              {'name': 'Förråd temperatur', 'entity': 'sensor.forrad_temperature', 'mute': 'input_boolean.monitor_sensor_forrad_temperature'},
-              {'name': 'Förråd luftfuktighet', 'entity': 'sensor.forrad_luftfuktighet', 'mute': 'input_boolean.monitor_sensor_forrad_temperature'},
-              {'name': 'Friggebod temperatur', 'entity': 'sensor.friggebod_temperatur', 'mute': 'input_boolean.monitor_sensor_friggebod_temperatur'},
-              {'name': 'Friggebod luftfuktighet', 'entity': 'sensor.friggebod_luftfuktighet', 'mute': 'input_boolean.monitor_sensor_friggebod_temperatur'},
-              {'name': 'Ute friggebod temperatur', 'entity': 'sensor.ute_friggebod_temperature', 'mute': 'input_boolean.monitor_sensor_ute_friggebod_temperature'},
-              {'name': 'Ute friggebod luftfuktighet', 'entity': 'sensor.ute_friggebod_humidity', 'mute': 'input_boolean.monitor_sensor_ute_friggebod_temperature'},
-              {'name': 'Uterum temperatur', 'entity': 'sensor.uterum_temperatur', 'mute': 'input_boolean.monitor_sensor_uterum_temperatur'},
-              {'name': 'Uterum luftfuktighet', 'entity': 'sensor.uterum_luftfuktighet', 'mute': 'input_boolean.monitor_sensor_uterum_temperatur'},
-              {'name': 'Utomhus ljusstyrka', 'entity': 'sensor.ljusstyrka', 'mute': 'input_boolean.monitor_sensor_ljusstyrka'},
-              {'name': 'Utomhus ljusstyrka råvärde', 'entity': 'sensor.ljusstyrka_measured', 'mute': 'input_boolean.monitor_sensor_ljusstyrka'},
-              {'name': 'Kök ljusnivå', 'entity': 'sensor.kokets_ljusniva', 'mute': 'input_boolean.monitor_sensor_ljusstyrka'},
-              {'name': 'Hall ljusnivå', 'entity': 'sensor.hall_ljusniva', 'mute': 'input_boolean.monitor_sensor_ljusstyrka'},
-              {'name': 'Vardagsrum ljusnivå', 'entity': 'sensor.vardagsrum_ljusniva', 'mute': 'input_boolean.monitor_sensor_ljusstyrka'}
-            ] %}
-            {% set freshness = namespace(stale=[]) %}
-            {% for item in monitored %}
-              {% if not is_state(item.mute, 'off') %}
-                {% set source = states[item.entity] %}
-                {% if source is none or source.state in ['unknown', 'unavailable', ''] %}
-                  {% set freshness.stale = freshness.stale + [item.name ~ ' (' ~ (source.state if source is not none else 'entitet saknas') ~ ')'] %}
-                {% elif (as_timestamp(now()) - as_timestamp(source.last_reported, 0)) > 3600 %}
-                  {% set age = ((as_timestamp(now()) - as_timestamp(source.last_reported, 0)) / 60) | round(0) | int %}
-                  {% set freshness.stale = freshness.stale + [item.name ~ ' (' ~ age ~ ' min sedan senaste rapport)'] %}
-                {% endif %}
-              {% endif %}
-            {% endfor %}
-            {% set leak_sensor = states['binary_sensor.diskmaskin_lackage'] %}
-            {% if leak_sensor is none or leak_sensor.state in ['unknown', 'unavailable', ''] %}
-              {% set freshness.stale = freshness.stale + ['Diskmaskin läckagesensor (' ~ (leak_sensor.state if leak_sensor is not none else 'entitet saknas') ~ ')'] %}
-            {% endif %}
-            {{ freshness.stale | join(', ') if freshness.stale else 'Inga' }}
+            {% set p = state_attr('sensor.diagnostik_givare', 'problem') or [] %}
+            {% set ns = namespace(items=[]) %}
+            {% for r in p %}{% set ns.items = ns.items + [r.titel ~ (' (' ~ r.detalj ~ ')' if r.detalj else '')] %}{% endfor %}
+            {{ ns.items | join(', ') if ns.items else 'Inga' }}
           muted_sensors: >-
-            {% set monitored = [
-              {'name': 'Frys temperatur', 'entity': 'sensor.frys_temperature', 'mute': 'input_boolean.monitor_sensor_frys_temperature'},
-              {'name': 'Kyl temperatur', 'entity': 'sensor.kyl_temperature', 'mute': 'input_boolean.monitor_sensor_kyl_temperature'},
-              {'name': 'Badrum temperatur', 'entity': 'sensor.badrum_temperatur', 'mute': 'input_boolean.monitor_sensor_badrum_temperatur'},
-              {'name': 'Badrum luftfuktighet', 'entity': 'sensor.badrum_luftfuktighet', 'mute': 'input_boolean.monitor_sensor_badrum_temperatur'},
-              {'name': 'Tvättstuga temperatur', 'entity': 'sensor.tvattstuga_temperature', 'mute': 'input_boolean.monitor_sensor_tvattstuga_temperature'},
-              {'name': 'Tvättstuga luftfuktighet', 'entity': 'sensor.tvattstuga_humidity', 'mute': 'input_boolean.monitor_sensor_tvattstuga_temperature'},
-              {'name': 'Värmepump temperatur', 'entity': 'sensor.varmepump_temperature', 'mute': 'input_boolean.monitor_sensor_varmepump_temperature'},
-              {'name': 'Hall temperatur', 'entity': 'sensor.hall_temperatur', 'mute': 'input_boolean.monitor_sensor_hall_temperatur'},
-              {'name': 'Hall luftfuktighet', 'entity': 'sensor.hall_luftfuktighet', 'mute': 'input_boolean.monitor_sensor_hall_temperatur'},
-              {'name': 'Garage temperatur', 'entity': 'sensor.garage_temperature', 'mute': 'input_boolean.monitor_sensor_garage_temperature'},
-              {'name': 'Garage luftfuktighet', 'entity': 'sensor.garage_humidity', 'mute': 'input_boolean.monitor_sensor_garage_temperature'},
-              {'name': 'Förråd temperatur', 'entity': 'sensor.forrad_temperature', 'mute': 'input_boolean.monitor_sensor_forrad_temperature'},
-              {'name': 'Förråd luftfuktighet', 'entity': 'sensor.forrad_luftfuktighet', 'mute': 'input_boolean.monitor_sensor_forrad_temperature'},
-              {'name': 'Friggebod temperatur', 'entity': 'sensor.friggebod_temperatur', 'mute': 'input_boolean.monitor_sensor_friggebod_temperatur'},
-              {'name': 'Friggebod luftfuktighet', 'entity': 'sensor.friggebod_luftfuktighet', 'mute': 'input_boolean.monitor_sensor_friggebod_temperatur'},
-              {'name': 'Ute friggebod temperatur', 'entity': 'sensor.ute_friggebod_temperature', 'mute': 'input_boolean.monitor_sensor_ute_friggebod_temperature'},
-              {'name': 'Ute friggebod luftfuktighet', 'entity': 'sensor.ute_friggebod_humidity', 'mute': 'input_boolean.monitor_sensor_ute_friggebod_temperature'},
-              {'name': 'Uterum temperatur', 'entity': 'sensor.uterum_temperatur', 'mute': 'input_boolean.monitor_sensor_uterum_temperatur'},
-              {'name': 'Uterum luftfuktighet', 'entity': 'sensor.uterum_luftfuktighet', 'mute': 'input_boolean.monitor_sensor_uterum_temperatur'},
-              {'name': 'Utomhus ljusstyrka', 'entity': 'sensor.ljusstyrka', 'mute': 'input_boolean.monitor_sensor_ljusstyrka'},
-              {'name': 'Utomhus ljusstyrka råvärde', 'entity': 'sensor.ljusstyrka_measured', 'mute': 'input_boolean.monitor_sensor_ljusstyrka'},
-              {'name': 'Kök ljusnivå', 'entity': 'sensor.kokets_ljusniva', 'mute': 'input_boolean.monitor_sensor_ljusstyrka'},
-              {'name': 'Hall ljusnivå', 'entity': 'sensor.hall_ljusniva', 'mute': 'input_boolean.monitor_sensor_ljusstyrka'},
-              {'name': 'Vardagsrum ljusnivå', 'entity': 'sensor.vardagsrum_ljusniva', 'mute': 'input_boolean.monitor_sensor_ljusstyrka'}
-            ] %}
-            {% set muted = namespace(items=[]) %}
-            {% for item in monitored %}
-              {% if is_state(item.mute, 'off') %}
-                {% set muted.items = muted.items + [item.name] %}
-              {% endif %}
-            {% endfor %}
-            {{ muted.items | unique | join(', ') if muted.items else 'Inga' }}
+            {% set t = state_attr('sensor.diagnostik_problem', 'tystade_entiteter') or [] %}
+            {{ t | select('match', '(sensor|binary_sensor)\\.') | map('state_attr', 'friendly_name') | reject('none') | join(', ') or 'Inga' }}
           threshold_minutes: 60
 
   - sensor:
@@ -151,12 +47,12 @@ template:
           {% if this.state == 'OK' %}mdi:access-point-check
           {% else %}mdi:access-point-alert{% endif %}
         state: >-
-          {% if states('sensor.diagnostics_sensor_freshness') in ['unknown', 'unavailable'] %}Fel
+          {% if states('sensor.diagnostics_sensor_freshness') in ['unknown', 'unavailable', 'Data saknas'] %}Fel
           {% elif is_state('sensor.diagnostics_sensor_freshness', 'Varning') %}Varning
           {% else %}OK{% endif %}
         attributes:
           reason: >-
-            {% if states('sensor.diagnostics_sensor_freshness') in ['unknown', 'unavailable'] %}Färskhetskontrollen kan inte rapportera
+            {% if states('sensor.diagnostics_sensor_freshness') in ['unknown', 'unavailable', 'Data saknas'] %}Färskhetskontrollen kan inte rapportera
             {% elif is_state('sensor.diagnostics_sensor_freshness', 'Varning') %}En eller flera direktmätande givare saknar färsk data
             {% else %}Alla övervakade temperatur-, fukt- och ljusgivare är färska{% endif %}
           active_issues: "{{ state_attr('sensor.diagnostics_sensor_freshness', 'stale_sensors') or 'Inga' }}"
@@ -165,6 +61,8 @@ template:
           checked_at: "{{ now().isoformat() }}"
           threshold_minutes: 60
 
+      # Förklaringssensor (fas 4): läser problemregistret, inga entitetslistor.
+      # Noderna väljs med etiketten natverksnod (kritisk = fel) och integrationen esphome.
       - name: diagnostics_network_health
         unique_id: diagnostics_network_health
         icon: >-
@@ -172,87 +70,23 @@ template:
           {% elif this.state == 'Varning' %}mdi:lan-pending
           {% else %}mdi:lan-disconnect{% endif %}
         state: >-
-          {% set critical = [
-            {'name': 'Kamera 5', 'entity': 'sensor.kamera_5', 'mute': 'input_boolean.monitor_node_kamera_5'},
-            {'name': 'Kamera 6', 'entity': 'sensor.kamera_6', 'mute': 'input_boolean.monitor_node_kamera_6'},
-            {'name': 'Kamera 8', 'entity': 'sensor.kamera_8', 'mute': 'input_boolean.monitor_node_kamera_8'},
-            {'name': 'Kamera 9', 'entity': 'sensor.kamera_9', 'mute': 'input_boolean.monitor_node_kamera_9'},
-            {'name': 'Kamera 10', 'entity': 'sensor.kamera_10', 'mute': 'input_boolean.monitor_node_kamera_10'}
-          ] %}
-          {% set warning = [
-            {'name': 'NAS', 'entity': 'sensor.nas_dns_320', 'mute': 'input_boolean.monitor_node_nas'},
-            {'name': 'Harmony Hub', 'entity': 'sensor.harmony_hub', 'mute': 'input_boolean.monitor_node_harmony_hub'},
-            {'name': 'Raspberry Pi 1-Wire', 'entity': 'sensor.raspberry_pi_b_1_wire', 'mute': 'input_boolean.monitor_node_pi_1wire'},
-            {'name': 'Raspberry Pi Lux', 'entity': 'sensor.raspberry_pi_3b_lux', 'mute': 'input_boolean.monitor_node_pi_lux'},
-            {'name': 'Raspberry Pi Flightradar24', 'entity': 'sensor.raspberry_pi_flightradar24', 'mute': 'input_boolean.monitor_node_pi_flightradar'}
-          ] %}
-          {% set health = namespace(critical_issue=false, warning_issue=false) %}
-          {% for device in critical %}
-            {% if not is_state(device.mute, 'off') %}
-              {% if states(device.entity) in ['Offline', 'unknown', 'unavailable'] %}{% set health.critical_issue = true %}{% endif %}
-            {% endif %}
-          {% endfor %}
-          {% for device in warning %}
-            {% if not is_state(device.mute, 'off') %}
-              {% if states(device.entity) in ['Offline', 'unknown', 'unavailable'] %}{% set health.warning_issue = true %}{% endif %}
-            {% endif %}
-          {% endfor %}
-          {# ESPHome-noder väljs ut via integrationen; nya noder kommer med automatiskt #}
-          {% if not is_state('input_boolean.monitor_esphome_nodes', 'off') and integration_entities('esphome') | select('is_state', 'unavailable') | list %}{% set health.warning_issue = true %}{% endif %}
-          {% if health.critical_issue %}Fel
-          {% elif health.warning_issue %}Varning
+          {% set omr = states('sensor.diagnostik_natverk') %}
+          {% if omr in ['unknown', 'unavailable', 'fel'] %}Fel
+          {% elif omr == 'varning' %}Varning
           {% else %}OK{% endif %}
         attributes:
           reason: >-
-            {% if this.state == 'Fel' %}En kritisk nätverks-, gateway- eller kamerakälla är offline eller kan inte rapportera
-            {% elif this.state == 'Varning' %}En sekundär infrastruktureenhet är offline
-            {% else %}Router, gateway, sensorhubbar och övervakade kameror rapporterar online{% endif %}
+            {% if this.state == 'Fel' %}En kritisk nod (t.ex. en kamera) är nere, eller problemregistret rapporterar inte
+            {% elif this.state == 'Varning' %}En nätverksnod är nere
+            {% else %}Alla övervakade nätverksnoder är uppe{% endif %}
           active_issues: >-
-            {% set devices = [
-              {'name': 'Kamera 5', 'entity': 'sensor.kamera_5', 'severity': 'Fel', 'mute': 'input_boolean.monitor_node_kamera_5'},
-              {'name': 'Kamera 6', 'entity': 'sensor.kamera_6', 'severity': 'Fel', 'mute': 'input_boolean.monitor_node_kamera_6'},
-              {'name': 'Kamera 8', 'entity': 'sensor.kamera_8', 'severity': 'Fel', 'mute': 'input_boolean.monitor_node_kamera_8'},
-              {'name': 'Kamera 9', 'entity': 'sensor.kamera_9', 'severity': 'Fel', 'mute': 'input_boolean.monitor_node_kamera_9'},
-              {'name': 'Kamera 10', 'entity': 'sensor.kamera_10', 'severity': 'Fel', 'mute': 'input_boolean.monitor_node_kamera_10'},
-              {'name': 'NAS', 'entity': 'sensor.nas_dns_320', 'severity': 'Varning', 'mute': 'input_boolean.monitor_node_nas'},
-              {'name': 'Harmony Hub', 'entity': 'sensor.harmony_hub', 'severity': 'Varning', 'mute': 'input_boolean.monitor_node_harmony_hub'},
-              {'name': 'Raspberry Pi 1-Wire', 'entity': 'sensor.raspberry_pi_b_1_wire', 'severity': 'Varning', 'mute': 'input_boolean.monitor_node_pi_1wire'},
-              {'name': 'Raspberry Pi Lux', 'entity': 'sensor.raspberry_pi_3b_lux', 'severity': 'Varning', 'mute': 'input_boolean.monitor_node_pi_lux'},
-              {'name': 'Raspberry Pi Flightradar24', 'entity': 'sensor.raspberry_pi_flightradar24', 'severity': 'Varning', 'mute': 'input_boolean.monitor_node_pi_flightradar'}
-            ] %}
-            {% set issues = namespace(items=[]) %}
-            {% for device in devices %}
-              {% if not is_state(device.mute, 'off') %}
-                {% if states(device.entity) in ['Offline', 'unknown', 'unavailable'] %}
-                  {% set issues.items = issues.items + [device.severity ~ ': ' ~ device.name ~ ' (' ~ states(device.entity) ~ ')'] %}
-                {% endif %}
-              {% endif %}
-            {% endfor %}
-            {% if not is_state('input_boolean.monitor_esphome_nodes', 'off') %}
-              {% for node in integration_entities('esphome') | select('is_state', 'unavailable') | map('device_attr', 'name') | reject('none') | unique %}
-                {% set issues.items = issues.items + ['Varning: ESPHome ' ~ node ~ ' (unavailable)'] %}
-              {% endfor %}
-            {% endif %}
-            {{ issues.items | join('\n') if issues.items else 'Inga' }}
+            {% set p = state_attr('sensor.diagnostik_natverk', 'problem') or [] %}
+            {% set ns = namespace(items=[]) %}
+            {% for r in p %}{% set ns.items = ns.items + [(r.niva | capitalize) ~ ': ' ~ r.titel ~ ' (' ~ r.detalj ~ ')'] %}{% endfor %}
+            {{ ns.items | join('\n') if ns.items else 'Inga' }}
           muted_devices: >-
-            {% set devices = [
-              {'name': 'Kamera 5', 'mute': 'input_boolean.monitor_node_kamera_5'},
-              {'name': 'Kamera 6', 'mute': 'input_boolean.monitor_node_kamera_6'},
-              {'name': 'Kamera 8', 'mute': 'input_boolean.monitor_node_kamera_8'},
-              {'name': 'Kamera 9', 'mute': 'input_boolean.monitor_node_kamera_9'},
-              {'name': 'Kamera 10', 'mute': 'input_boolean.monitor_node_kamera_10'},
-              {'name': 'NAS', 'mute': 'input_boolean.monitor_node_nas'},
-              {'name': 'Harmony Hub', 'mute': 'input_boolean.monitor_node_harmony_hub'},
-              {'name': 'Raspberry Pi 1-Wire', 'mute': 'input_boolean.monitor_node_pi_1wire'},
-              {'name': 'Raspberry Pi Lux', 'mute': 'input_boolean.monitor_node_pi_lux'},
-              {'name': 'Raspberry Pi Flightradar24', 'mute': 'input_boolean.monitor_node_pi_flightradar'}
-            ] %}
-            {% set muted = namespace(items=[]) %}
-            {% for d in devices %}
-              {% if is_state(d.mute, 'off') %}{% set muted.items = muted.items + [d.name] %}{% endif %}
-            {% endfor %}
-            {% if is_state('input_boolean.monitor_esphome_nodes', 'off') %}{% set muted.items = muted.items + ['ESPHome-noder'] %}{% endif %}
-            {{ muted.items | join(', ') if muted.items else 'Inga' }}
+            {% set t = state_attr('sensor.diagnostik_problem', 'tystade_entiteter') or [] %}
+            {{ label_entities('natverksnod') | select('in', t) | map('state_attr', 'friendly_name') | join(', ') or 'Inga' }}
           checked_at: "{{ now().isoformat() }}"
 
       # Automation drift detection

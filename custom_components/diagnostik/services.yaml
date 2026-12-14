@@ -17,14 +17,20 @@ kvittera_alla:
 
 tysta:
   name: Tysta
-  description: Dölj ett problem en tid. Kritiska problem kan inte tystas tills vidare.
+  description: >-
+    Dölj ett problem en tid. Ange problem-id, eller entity_id för att tysta allt som rör
+    entiteten, även problem som uppstår senare. Kritiska kan inte tystas tills vidare.
   fields:
     id:
       name: Problem-id
-      required: true
       example: tillganglighet.light.hall_byra
       selector:
         text:
+          multiple: true
+    entity_id:
+      name: Entitet
+      selector:
+        entity:
           multiple: true
     tid:
       name: Tid
@@ -45,13 +51,17 @@ tysta:
 
 hav:
   name: Häv tystnad
-  description: Visa ett tystat problem igen.
+  description: Visa ett tystat problem igen. Ange problem-id (även entitet.<entity_id>) eller entity_id.
   fields:
     id:
       name: Problem-id
-      required: true
       selector:
         text:
+          multiple: true
+    entity_id:
+      name: Entitet
+      selector:
+        entity:
           multiple: true
 
 utvardera:

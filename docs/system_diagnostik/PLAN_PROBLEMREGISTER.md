@@ -222,6 +222,18 @@ Ordning: givare och nätverk → system (batteri, uppdatering, läckage) → kli
 
 **Klart när:** inga `monitor_*`-brytare och inga handskrivna entitetslistor finns kvar i `packages/*/diagnostics.yaml` och `packages/lights/debug.yaml`.
 
+**Status 2026-12-13: givare och nätverk överflyttade (steg 1 av 6).**
+- Motorn: tystnad per entitet (`diagnostik.tysta` med `entity_id`). Den gäller också problem som uppstår senare, och ett problem per enhet räknas som tystat när alla dess entiteter är tystade. Nya regeln `natverk`: etiketten `natverksnod` plus ESPHome-enheter. Område efter integration (frigate/reolink → kameror, esphome → nätverk). Färskhetsregeln tar med Tellstick-givare som inte har registerpost, om de har device_class (satt i customize.yaml). Attributet `diagnostik_ignorera: true` i customize.yaml undantar sådana givare. 28 enhetstester.
+- `natverksnod` på 10 statusgivare (NAS, Harmony, tre Raspberry Pi, fem kameror). Kamerornas statusgivare har också `kritisk`.
+- `diagnostics_sensor_freshness` och `diagnostics_network_health` är förklaringssensorer som läser `sensor.diagnostik_givare` och `sensor.diagnostik_natverk`. Inga listor.
+- Borttaget: 12 `monitor_sensor_*`, `monitor_node_nas/harmony_hub/pi_1wire/pi_lux/pi_flightradar` och `monitor_esphome_nodes`. Makrona för temperaturlarm och avläsningslarm läser tystnader från registret (`tystade_entiteter`).
+- Mute Center: korten för givare och noder är ersatta av en tabell över det som är tystat i registret, plus skripten `script.diagnostik_tysta` och `script.diagnostik_hav` (tillfälliga tills fas 5).
+- Kvar i Mute Center: `monitor_node_kamera_*` (styr notiser i frigate_health.yaml, flyttas i kamerasteget), `monitor_light_*` (belysningssteget) och `monitor_automation_drift`.
+- Ändrat beteende: en givare som inte finns alls räknas inte längre som "Data saknas" i temperaturlarmet (frys och kyl). Att en entitet saknas fångar valideringen.
+- Verifierat live 2026-12-14 efter omstart: 26 problem (2 fel, 3 varningar, 21 info), 22 tystade, inga regelfel. Mute Center-tystnaderna är migrerade till registret som tystnader per entitet (NAS, sju fönsterlampor, 13 hallglödlampor). Ingen av dem syns längre bland problemen. Raspberry Pi Flightradar24 fångas av den nya nätverksregeln. Frigate-enheterna hamnar under kameror.
+- Att följa upp: Harmony Hub visas som "svarar inte" (6 entiteter) fast `sensor.harmony_hub` är Online. `sensor.ute` (MQTT från Pi) saknade data direkt efter omstarten.
+- Nästa steg, efter några dagars jämförelse: system → klimat och ventilation → kameror → belysning → automationer.
+
 ### Fas 5 – Diagnostikdashboarden
 
 | # | Åtgärd |

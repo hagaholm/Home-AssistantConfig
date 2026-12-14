@@ -4,25 +4,33 @@
    NOTE: makroanrop renderas alltid som text. Tom sträng = inga problem.
    Fas 1 i docs/system_diagnostik/PLAN_PROBLEMREGISTER.md; ersätts av problemregistret i fas 3–4. #}
 
+{# Entiteter som är tystade i problemregistret (diagnostik.tysta med entity_id). #}
+{% macro tystade() %}
+{{- (state_attr('sensor.diagnostik_problem', 'tystade_entiteter') or []) | join(',') -}}
+{%- endmacro %}
+
 {# Larm för uteblivna avläsningar som är aktiva och vars givare inte är tystad.
-   Nyckel = del av input_boolean.<nyckel>_reading_missing_alarm, värde = tystnadsbrytare (eller none). #}
+   Nyckel = del av input_boolean.<nyckel>_reading_missing_alarm, värde = givaren som
+   automationen i packages/system/sensor_reading_missing.yaml bevakar.
+   Larmet tas med om givaren finns och inte är tystad i problemregistret. #}
 {% macro active_reading_alarms() %}
 {%- set alarms = {
-  'frys': 'input_boolean.monitor_sensor_frys_temperature',
-  'kyl': 'input_boolean.monitor_sensor_kyl_temperature',
-  'badrum': 'input_boolean.monitor_sensor_badrum_temperatur',
-  'tvattstuga': 'input_boolean.monitor_sensor_tvattstuga_temperature',
-  'varmepump': 'input_boolean.monitor_sensor_varmepump_temperature',
-  'vardagsrum': none,
-  'hall': 'input_boolean.monitor_sensor_hall_temperatur',
-  'forrad': 'input_boolean.monitor_sensor_forrad_temperature',
-  'garage': 'input_boolean.monitor_sensor_garage_temperature',
-  'friggebod': 'input_boolean.monitor_sensor_friggebod_temperatur',
-  'ute_friggebod': 'input_boolean.monitor_sensor_ute_friggebod_temperature'
+  'frys': 'sensor.frys_temperature',
+  'kyl': 'sensor.kyl_temperature',
+  'badrum': 'sensor.lumi_lumi_weather_temperature_4',
+  'tvattstuga': 'sensor.tvattstuga_temperature',
+  'varmepump': 'sensor.varmepump_temperature',
+  'vardagsrum': 'sensor.lumi_lumi_sensor_ht_agl02_temperatur_2',
+  'hall': 'sensor.timmerflotte_temp_hmd_sensor_temperatur_5',
+  'forrad': 'sensor.timmerflotte_temp_hmd_sensor_temperatur',
+  'garage': 'sensor.garage_temperature',
+  'friggebod': 'sensor.timmerflotte_temp_hmd_sensor_temperatur_4',
+  'ute_friggebod': 'sensor.ute_friggebod_temperature'
 } -%}
+{%- set muted = tystade().split(',') -%}
 {%- set ns = namespace(items=[]) -%}
-{%- for key, mute in alarms.items() -%}
-  {%- if is_state('input_boolean.' ~ key ~ '_reading_missing_alarm', 'on') and (mute is none or not is_state(mute, 'off')) -%}
+{%- for key, entity in alarms.items() -%}
+  {%- if is_state('input_boolean.' ~ key ~ '_reading_missing_alarm', 'on') and states[entity] is not none and entity not in muted -%}
     {%- set ns.items = ns.items + [key | replace('_', ' ') | capitalize] -%}
   {%- endif -%}
 {%- endfor -%}
@@ -36,20 +44,21 @@
 
 {# Temperaturlarmens gränser (samma som packages/alerts/temperature.yaml och klimatpaketen).
    mode='alarm'  -> givare utanför sitt intervall, t.ex. "Förråd 12.0 °C"
-   mode='missing'-> givare utan numeriskt värde
-   Tystade givare (monitor_* = off) hoppas över. #}
+   mode='missing'-> givare som finns men saknar numeriskt värde
+   Givare som inte finns, eller som är tystade i problemregistret, hoppas över. #}
 {% macro temperature_check(mode='alarm') %}
 {%- set ute_cold = states('sensor.ute') | float(99) < 10 -%}
 {%- set checks = [
-  {'name': 'Förråd', 'entity': 'sensor.forrad_temperature', 'mute': 'input_boolean.monitor_sensor_forrad_temperature', 'low': 4, 'high': 11},
-  {'name': 'Friggebod', 'entity': 'sensor.friggebod_temperatur', 'mute': 'input_boolean.monitor_sensor_friggebod_temperatur', 'low': states('input_number.friggebod_min_temp') | float(2) - 3, 'high': (states('input_number.friggebod_max_temp') | float(14) + 4) if ute_cold else none},
-  {'name': 'Frys', 'entity': 'sensor.frys_temperature', 'mute': 'input_boolean.monitor_sensor_frys_temperature', 'low': -25, 'high': -13},
-  {'name': 'Kyl', 'entity': 'sensor.kyl_temperature', 'mute': 'input_boolean.monitor_sensor_kyl_temperature', 'low': 3, 'high': 10},
-  {'name': 'Uterum', 'entity': 'sensor.uterum_temperatur', 'mute': 'input_boolean.monitor_sensor_uterum_temperatur', 'low': none, 'high': 35},
-  {'name': 'Ackumulatortank', 'entity': 'sensor.varmepump_temperature', 'mute': 'input_boolean.monitor_sensor_varmepump_temperature', 'low': 20, 'high': 55}
+  {'name': 'Förråd', 'entity': 'sensor.forrad_temperature', 'low': 4, 'high': 11},
+  {'name': 'Friggebod', 'entity': 'sensor.friggebod_temperatur', 'low': states('input_number.friggebod_min_temp') | float(2) - 3, 'high': (states('input_number.friggebod_max_temp') | float(14) + 4) if ute_cold else none},
+  {'name': 'Frys', 'entity': 'sensor.frys_temperature', 'low': -25, 'high': -13},
+  {'name': 'Kyl', 'entity': 'sensor.kyl_temperature', 'low': 3, 'high': 10},
+  {'name': 'Uterum', 'entity': 'sensor.uterum_temperatur', 'low': none, 'high': 35},
+  {'name': 'Ackumulatortank', 'entity': 'sensor.varmepump_temperature', 'low': 20, 'high': 55}
 ] -%}
+{%- set muted = tystade().split(',') -%}
 {%- set ns = namespace(items=[]) -%}
-{%- for c in checks if not is_state(c.mute, 'off') -%}
+{%- for c in checks if states[c.entity] is not none and c.entity not in muted -%}
   {%- set v = states(c.entity) | float(none) -%}
   {%- if mode == 'missing' and v is not number -%}
     {%- set ns.items = ns.items + [c.name] -%}

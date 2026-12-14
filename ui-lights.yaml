@@ -608,11 +608,9 @@ views:
 
       - type: entities
         title: Övervakningskontroll Ljusgivare
-        show_header_toggle: false
-        state_color: true
         entities:
-          - entity: input_boolean.monitor_sensor_ljusstyrka
-            name: Ljusstyrka givare (utomhus/inomhus)
+          - entity: script.diagnostik_tysta
+            name: Tysta en ljusgivare (problemregistret)
 
       - type: entities
         title: Övervakningskontroll Lampor (Inomhus)

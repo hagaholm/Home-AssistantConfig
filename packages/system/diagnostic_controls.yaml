@@ -11,56 +11,10 @@
 ####################################################
 
 input_boolean:
-  # Sensors - Temperature & Humidity
-  monitor_sensor_frys_temperature:
-    name: Övervaka Frys temperatur
-    icon: mdi:snowflake-alert
+  # Givare och nätverksnoder flyttades till problemregistret 2026-12-13 (fas 4).
+  # Tysta dem med tjänsten diagnostik.tysta (entity_id) i stället för en brytare här.
 
-  monitor_sensor_kyl_temperature:
-    name: Övervaka Kyl temperatur
-    icon: mdi:fridge-alert-outline
-
-  monitor_sensor_badrum_temperatur:
-    name: Övervaka Badrum temperatur & fukt
-    icon: mdi:shower
-
-  monitor_sensor_tvattstuga_temperature:
-    name: Övervaka Tvättstuga temperatur & fukt
-    icon: mdi:washing-machine
-
-  monitor_sensor_varmepump_temperature:
-    name: Övervaka Värmepump temperatur
-    icon: mdi:heat-pump
-
-  monitor_sensor_hall_temperatur:
-    name: Övervaka Hall temperatur & fukt
-    icon: mdi:home-thermometer
-
-  monitor_sensor_garage_temperature:
-    name: Övervaka Garage temperatur & fukt
-    icon: mdi:garage
-
-  monitor_sensor_forrad_temperature:
-    name: Övervaka Förråd temperatur & fukt
-    icon: mdi:warehouse
-
-  monitor_sensor_friggebod_temperatur:
-    name: Övervaka Friggebod temperatur & fukt
-    icon: mdi:home-variant
-
-  monitor_sensor_ute_friggebod_temperature:
-    name: Övervaka Ute friggebod temperatur & fukt
-    icon: mdi:thermometer
-
-  monitor_sensor_uterum_temperatur:
-    name: Övervaka Uterum temperatur & fukt
-    icon: mdi:glass-cocktail
-
-  monitor_sensor_ljusstyrka:
-    name: Övervaka Ljusstyrka givare
-    icon: mdi:brightness-6
-
-  # Hardware / Network / Infrastructure
+  # Kameror (styr även notiser i packages/frigate/frigate_health.yaml; flyttas i kamerasteget)
   monitor_node_kamera_5:
     name: Övervaka Kamera 5
     icon: mdi:cctv
@@ -80,30 +34,6 @@ input_boolean:
   monitor_node_kamera_10:
     name: Övervaka Kamera 10
     icon: mdi:cctv
-
-  monitor_node_nas:
-    name: Övervaka NAS
-    icon: mdi:nas
-
-  monitor_node_harmony_hub:
-    name: Övervaka Harmony Hub
-    icon: mdi:remote
-
-  monitor_node_pi_1wire:
-    name: Övervaka Raspberry Pi 1-Wire
-    icon: mdi:raspberry-pi
-
-  monitor_node_pi_lux:
-    name: Övervaka Raspberry Pi Lux
-    icon: mdi:raspberry-pi
-
-  monitor_node_pi_flightradar:
-    name: Övervaka Raspberry Pi Flightradar24
-    icon: mdi:airplane
-
-  monitor_esphome_nodes:
-    name: Övervaka ESPHome Noder
-    icon: mdi:chip
 
   # Lamps & Lights (Inne, Ute & Jul)
   monitor_light_kok_underskap_bank:

@@ -19,6 +19,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    ETIKETT_NATVERKSNOD,
     ETIKETT_IGNORERA,
     ETIKETT_KRITISK,
     ETIKETT_MEDVETET_AV,
@@ -70,7 +71,12 @@ class Kontext:
 
 
 def _ignoreras(ctx: Kontext, entity_id: str) -> bool:
-    return ETIKETT_IGNORERA in ctx.etiketter(entity_id)
+    if ETIKETT_IGNORERA in ctx.etiketter(entity_id):
+        return True
+    # Entiteter utan registerpost (äldre plattformar) kan inte få etiketter.
+    # För dem gäller attributet diagnostik_ignorera: true i customize.yaml.
+    state = ctx.hass.states.get(entity_id)
+    return state is not None and state.attributes.get(ETIKETT_IGNORERA) is True
 
 
 def _sasong_av(ctx: Kontext, entity_id: str, brytare: str | None) -> bool:
@@ -89,8 +95,12 @@ def _ar_grupp(ctx: Kontext, state: State) -> bool:
     return isinstance(state.attributes.get("entity_id"), (list, tuple))
 
 
-def _omrade_for(state: State, domanomraden: dict[str, str]) -> str:
-    return domanomraden.get(state.domain, "system")
+def _omrade_for(ctx: Kontext, state: State, cfg: dict[str, Any]) -> str:
+    """Område i första hand efter integration (frigate → kameror), annars efter domän."""
+    post = ctx.post(state.entity_id)
+    if post is not None and post.platform in cfg["integrationsomraden"]:
+        return cfg["integrationsomraden"][post.platform]
+    return cfg["domanomraden"].get(state.domain, "system")
 
 
 # ---------------------------------------------------------------- reglerna
@@ -125,7 +135,7 @@ def tillganglighet(ctx: Kontext, cfg: dict[str, Any]) -> Iterator[Problem]:
         states.sort(key=lambda s: (DOMANORDNING.index(s.domain) if s.domain in DOMANORDNING else 99, s.entity_id))
         forsta = states[0]
         kritisk = any(ETIKETT_KRITISK in ctx.etiketter(s.entity_id) for s in states)
-        omrade = _omrade_for(forsta, cfg["domanomraden"])
+        omrade = _omrade_for(ctx, forsta, cfg)
         sedan = min(s.last_changed for s in states)
         if nyckel.startswith("enhet."):
             enhet = ctx.dev_reg.async_get(nyckel.removeprefix("enhet."))
@@ -145,6 +155,7 @@ def tillganglighet(ctx: Kontext, cfg: dict[str, Any]) -> Iterator[Problem]:
             entity_id=forsta.entity_id,
             lank=ctx.lank(omrade),
             kritisk=kritisk,
+            entiteter=[s.entity_id for s in states],
         )
 
 
@@ -160,7 +171,10 @@ def farskhet(ctx: Kontext, cfg: dict[str, Any]) -> Iterator[Problem]:
         if alder < maxalder:
             continue
         if cfg["kraver_rum"] and not ctx.rum(eid):
-            continue
+            # Äldre plattformar (t.ex. Tellstick) kan inte få registerpost och
+            # därmed inte rum. De tas med om de har device_class.
+            if not (cfg["ta_med_oregistrerade"] and ctx.post(eid) is None):
+                continue
         if _ignoreras(ctx, eid):
             continue
         kritisk = ETIKETT_KRITISK in ctx.etiketter(eid)
@@ -174,6 +188,65 @@ def farskhet(ctx: Kontext, cfg: dict[str, Any]) -> Iterator[Problem]:
             entity_id=eid,
             lank=ctx.lank("givare"),
             kritisk=kritisk,
+        )
+
+
+NATVERK_NERE = ("Offline", "off", "not_home", STATE_UNAVAILABLE, STATE_UNKNOWN)
+
+
+def natverk(ctx: Kontext, cfg: dict[str, Any]) -> Iterator[Problem]:
+    """Nätverksnoder: entiteter märkta natverksnod, plus noder från vissa integrationer.
+
+    En natverksnod räknas som nere när den är Offline/off/not_home/unavailable.
+    För integrationer (t.ex. esphome) räknas en enhet som nere när alla dess
+    entiteter är unavailable.
+    """
+    efter = cfg["efter_minuter"] * 60
+    for eid in sorted(e.entity_id for e in ctx.ent_reg.entities.values() if ETIKETT_NATVERKSNOD in e.labels):
+        state = ctx.hass.states.get(eid)
+        if state is None or state.state not in NATVERK_NERE:
+            continue
+        if (ctx.nu - state.last_changed).total_seconds() < efter:
+            continue
+        kritisk = ETIKETT_KRITISK in ctx.etiketter(eid)
+        yield Problem(
+            id=f"natverk.{eid}",
+            regel="natverk",
+            omrade="natverk",
+            niva="fel" if kritisk else cfg["niva"],
+            titel=f"{ctx.namn(state)} är nere",
+            detalj=f"{state.state} sedan {ctx.tid(state.last_changed)}",
+            entity_id=eid,
+            lank=ctx.lank("natverk"),
+            kritisk=kritisk,
+        )
+
+    enheter: dict[str, list[er.RegistryEntry]] = {}
+    for post in ctx.ent_reg.entities.values():
+        if post.platform in cfg["integrationer"] and post.device_id and not post.disabled_by:
+            enheter.setdefault(post.device_id, []).append(post)
+    for device_id, poster in enheter.items():
+        states = [ctx.hass.states.get(p.entity_id) for p in poster]
+        states = [s for s in states if s is not None]
+        if not states or any(s.state != STATE_UNAVAILABLE for s in states):
+            continue
+        if all(_ignoreras(ctx, s.entity_id) for s in states):
+            continue
+        sedan = min(s.last_changed for s in states)
+        if (ctx.nu - sedan).total_seconds() < efter:
+            continue
+        enhet = ctx.dev_reg.async_get(device_id)
+        namn = (enhet.name_by_user or enhet.name) if enhet else device_id
+        yield Problem(
+            id=f"natverk.enhet.{device_id}",
+            regel="natverk",
+            omrade="natverk",
+            niva=cfg["niva"],
+            titel=f"{namn} är nere",
+            detalj=f"{poster[0].platform}, unavailable sedan {ctx.tid(sedan)}",
+            entity_id=states[0].entity_id,
+            lank=ctx.lank("natverk"),
+            entiteter=[s.entity_id for s in states],
         )
 
 
@@ -328,6 +401,7 @@ REGLER: dict[str, Callable[[Kontext, Any], Iterator[Problem]]] = {
     "farskhet": farskhet,
     "batteri": batteri,
     "lackage": lackage,
+    "natverk": natverk,
     "uppdatering": uppdatering,
     "automation_av": automation_av,
     "delsystem": delsystem,

@@ -52,10 +52,13 @@ class Problem:
     entity_id: str | None = None
     lank: str | None = None
     kritisk: bool = False
+    entiteter: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         if self.niva not in NIVAER:
             raise ValueError(f"okänd nivå {self.niva!r}")
+        if not self.entiteter and self.entity_id:
+            self.entiteter = [self.entity_id]
 
 
 @dataclass
@@ -80,9 +83,20 @@ class Post:
 class Liggare:
     """Håller lägen för alla problem och tillämpar livscykeln."""
 
-    def __init__(self, poster: Iterable[Post] = ()) -> None:
+    def __init__(self, poster: Iterable[Post] = (), entitetstystnader: dict | None = None) -> None:
         self.poster: dict[str, Post] = {p.id: p for p in poster}
         self.aktiva: dict[str, Problem] = {}
+        # Tystnad per entitet: gäller alla problem (nu och framöver) som bara
+        # rör tystade entiteter. Används för Mute Center och för enheter.
+        # {entity_id: {"till": float|None, "anledning": str, "nar": float, "ok_sedan": float|None}}
+        self.entitetstystnader: dict[str, dict[str, Any]] = dict(entitetstystnader or {})
+
+    def entitet_tystad(self, entity_id: str, nu: float) -> bool:
+        t = self.entitetstystnader.get(entity_id)
+        return t is not None and (t["till"] is None or t["till"] > nu)
+
+    def _entiteter_tystade(self, entiteter: list[str], nu: float) -> bool:
+        return bool(entiteter) and all(self.entitet_tystad(e, nu) for e in entiteter)
 
     # ------------------------------------------------------------ uppdatering
     def uppdatera(self, aktiva: Iterable[Problem], nu: float) -> None:
@@ -115,6 +129,15 @@ class Liggare:
             if borta_lange and not post.tystat:
                 del self.poster[pid]
 
+        berorda = {e for p in self.aktiva.values() for e in p.entiteter}
+        for eid, t in list(self.entitetstystnader.items()):
+            if t["till"] is not None and t["till"] <= nu:
+                del self.entitetstystnader[eid]
+            elif eid in berorda:
+                t["ok_sedan"] = None
+            elif t.get("ok_sedan") is None:
+                t["ok_sedan"] = nu
+
     def rensa_entiteter(self, finns: set[str]) -> list[str]:
         """Ta bort poster vars entitet inte längre finns i HA."""
         borttagna = []
@@ -123,12 +146,19 @@ class Liggare:
             if eid and eid not in finns and pid not in self.aktiva:
                 del self.poster[pid]
                 borttagna.append(pid)
+        for eid in list(self.entitetstystnader):
+            if eid not in finns:
+                del self.entitetstystnader[eid]
+                borttagna.append(f"entitet.{eid}")
         return borttagna
 
     # ----------------------------------------------------------------- lägen
     def lage(self, pid: str, nu: float) -> str:
         post = self.poster[pid]
         if post.ar_tystat(nu):
+            return LAGE_TYSTAT
+        entiteter = self.aktiva[pid].entiteter if pid in self.aktiva else post.senast.get("entiteter", [])
+        if self._entiteter_tystade(entiteter, nu):
             return LAGE_TYSTAT
         if post.kvitterat is not None:
             niva = self.aktiva[pid].niva if pid in self.aktiva else post.senast.get("niva", "info")
@@ -165,6 +195,24 @@ class Liggare:
         post.tystat_till = None if langd is None else nu + langd
         post.anledning = anledning or ""
         post.tystat_nar = nu
+
+    def tysta_entitet(self, entity_id: str, tid: str, anledning: str, nu: float, kritisk: bool = False) -> None:
+        if tid not in TYSTNADER:
+            raise DiagnostikFel(f"okänd tid {tid!r}, välj {', '.join(TYSTNADER)}")
+        if kritisk and TYSTNADER[tid] is None:
+            raise DiagnostikFel("kritiska entiteter kan bara tystas med tidsgräns (1d/7d/30d)")
+        langd = TYSTNADER[tid]
+        berord = any(entity_id in p.entiteter for p in self.aktiva.values())
+        self.entitetstystnader[entity_id] = {
+            "till": None if langd is None else nu + langd,
+            "anledning": anledning or "",
+            "nar": nu,
+            "ok_sedan": None if berord else nu,
+        }
+
+    def hav_entitet(self, entity_id: str) -> None:
+        if self.entitetstystnader.pop(entity_id, None) is None:
+            raise DiagnostikFel(f"{entity_id} är inte tystad")
 
     def hav(self, pid: str) -> None:
         post = self.poster.get(pid)
@@ -207,12 +255,34 @@ class Liggare:
                                 and nu - post.atgardat >= FORESLA_HAV_EFTER),
             )
             rader.append(info)
+        for eid, t in self.entitetstystnader.items():
+            if t["till"] is not None and t["till"] <= nu:
+                continue
+            rader.append(
+                {
+                    "id": f"entitet.{eid}",
+                    "typ": "entitet",
+                    "entity_id": eid,
+                    "titel": eid,
+                    "omrade": "",
+                    "aktivt": t.get("ok_sedan") is None,
+                    "tystat_till": t["till"],
+                    "anledning": t["anledning"],
+                    "foreslas_havas": t.get("ok_sedan") is not None and nu - t["ok_sedan"] >= FORESLA_HAV_EFTER,
+                }
+            )
         rader.sort(key=lambda r: (r.get("omrade", ""), r.get("titel", "")))
         return rader
 
+    def tystade_entiteter(self, nu: float) -> list[str]:
+        return sorted(e for e in self.entitetstystnader if self.entitet_tystad(e, nu))
+
     # ------------------------------------------------------------ lagring
     def till_lagring(self) -> dict[str, Any]:
-        return {"poster": [asdict(p) for p in self.poster.values()]}
+        return {
+            "poster": [asdict(p) for p in self.poster.values()],
+            "entitetstystnader": self.entitetstystnader,
+        }
 
     @classmethod
     def fran_lagring(cls, data: dict[str, Any] | None) -> "Liggare":
@@ -222,7 +292,7 @@ class Liggare:
                 poster.append(Post(**rad))
             except TypeError:
                 continue
-        liggare = cls(poster)
+        liggare = cls(poster, (data or {}).get("entitetstystnader"))
         # Efter omstart vet vi inte vad som är aktivt förrän reglerna körts.
         # Behandla allt som aktivt tills första utvärderingen, så att
         # kvittenser inte nollställs av omstarten.

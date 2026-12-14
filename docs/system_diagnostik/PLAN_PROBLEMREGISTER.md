@@ -231,7 +231,9 @@ Ordning: givare och nätverk → system (batteri, uppdatering, läckage) → kli
 - Kvar i Mute Center: `monitor_node_kamera_*` (styr notiser i frigate_health.yaml, flyttas i kamerasteget), `monitor_light_*` (belysningssteget) och `monitor_automation_drift`.
 - Ändrat beteende: en givare som inte finns alls räknas inte längre som "Data saknas" i temperaturlarmet (frys och kyl). Att en entitet saknas fångar valideringen.
 - Verifierat live 2026-12-14 efter omstart: 26 problem (2 fel, 3 varningar, 21 info), 22 tystade, inga regelfel. Mute Center-tystnaderna är migrerade till registret som tystnader per entitet (NAS, sju fönsterlampor, 13 hallglödlampor). Ingen av dem syns längre bland problemen. Raspberry Pi Flightradar24 fångas av den nya nätverksregeln. Frigate-enheterna hamnar under kameror.
-- Att följa upp: Harmony Hub visas som "svarar inte" (6 entiteter) fast `sensor.harmony_hub` är Online. `sensor.ute` (MQTT från Pi) saknade data direkt efter omstarten.
+- Harmony Hub visades som "svarar inte". Orsaken var sex aktivitetsbrytare som Harmony inte längre skapar (ersatta av `select.harmony_hub_activities`). De är borttagna ur registret. Diskmaskinens läckagesensor larmar falskt och har etiketten `diagnostik_ignorera` tills den är lagad.
+- Färskhetsregeln gav falsklarm för beräknade givare (mögelrisk, ljusnivå), som bara rapporterar vid ändring. Nu hoppas plattformar som template, statistics och min_max över (`undanta_plattformar`), och `illuminance` ingår inte längre i standardklasserna.
+- Att följa upp: `sensor.ute` (MQTT från Pi) saknade data direkt efter omstarten.
 - Nästa steg, efter några dagars jämförelse: system → klimat och ventilation → kameror → belysning → automationer.
 
 ### Fas 5 – Diagnostikdashboarden

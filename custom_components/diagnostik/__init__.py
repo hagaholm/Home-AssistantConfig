@@ -44,7 +44,23 @@ from .rules import REGLER, Kontext
 
 _LOGGER = logging.getLogger(__name__)
 
-NIVA = vol.In(NIVAER)
+# Plattformar vars givare räknas fram ur andra entiteter. Färskhetsregeln hoppar
+# över dem: de rapporterar bara vid ändring, och källorna övervakas direkt.
+STANDARD_BERAKNADE_PLATTFORMAR = (
+    "template",
+    "statistics",
+    "min_max",
+    "filter",
+    "derivative",
+    "integration",
+    "utility_meter",
+    "group",
+    "threshold",
+    "trend",
+    "mold_indicator",
+)
+
+NIVA =vol.In(NIVAER)
 NIVA_ELLER_OK = vol.In((*NIVAER, "ok"))
 OMRADE = vol.In(OMRADEN)
 
@@ -78,7 +94,11 @@ REGLER_SCHEMA = vol.Schema(
         vol.Optional("farskhet", default={}): vol.Schema(
             {
                 vol.Optional("aktiv", default=True): cv.boolean,
-                vol.Optional("device_classes", default=["temperature", "humidity", "illuminance"]): [cv.string],
+                # illuminance ingår inte: 0 lux står still hela natten.
+                vol.Optional("device_classes", default=["temperature", "humidity"]): [cv.string],
+                vol.Optional(
+                    "undanta_plattformar", default=list(STANDARD_BERAKNADE_PLATTFORMAR)
+                ): [cv.string],
                 vol.Optional("max_minuter", default=60): vol.Coerce(int),
                 vol.Optional("kraver_rum", default=True): cv.boolean,
                 vol.Optional("ta_med_oregistrerade", default=True): cv.boolean,

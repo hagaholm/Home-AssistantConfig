@@ -16,6 +16,7 @@ from typing import Any, Callable, Iterator
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers.entity import entity_sources
 from homeassistant.util import dt as dt_util
 
 from .const import (
@@ -161,12 +162,18 @@ def tillganglighet(ctx: Kontext, cfg: dict[str, Any]) -> Iterator[Problem]:
 
 def farskhet(ctx: Kontext, cfg: dict[str, Any]) -> Iterator[Problem]:
     maxalder = cfg["max_minuter"] * 60
+    # Beräknade givare (template, statistics m.fl.) rapporterar bara när värdet
+    # ändras; deras färskhet följer källgivarna, som övervakas direkt.
+    kallor = entity_sources(ctx.hass)
+    undantag = set(cfg["undanta_plattformar"])
     for state in ctx.hass.states.async_all("sensor"):
         if state.attributes.get("device_class") not in cfg["device_classes"]:
             continue
         if state.state in SAKNAS:
             continue  # hanteras av tillganglighet
         eid = state.entity_id
+        if kallor.get(eid, {}).get("domain") in undantag:
+            continue
         alder = (ctx.nu - state.last_reported).total_seconds()
         if alder < maxalder:
             continue

@@ -964,6 +964,7 @@ views:
         entities:
           - sensor.tvattstuga_temperature
           - sensor.tvattstuga_humidity
+          - sensor.tvattstuga_mogelrisk
           - sensor.varmepump_temperature
           - switch.ringklocka_tvattstuga
         title: Tvättstuga
@@ -972,6 +973,7 @@ views:
       - type: entities
         entities:
           - sensor.vardagsrum_temperatur
+          - sensor.vardagsrum_luftfuktighet
           - sensor.vardagsrum_ljusniva
           - entity: light.vardagsrum_fonster
             name: Fönster
@@ -994,6 +996,7 @@ views:
         entities:
           - entity: sensor.badrum_temperatur
           - sensor.badrum_luftfuktighet
+          - sensor.badrum_mogelrisk
           - sensor.fukt_badrumsfonster
           - switch.shelly1_c45bbe77099d
           - light.tak_spottar
@@ -1017,6 +1020,8 @@ views:
           - sensor.louise_rum_ljusniva
           - light.louise_fonster
           - light.louise_golvlampa
+          - entity: light.louise_skrivbord
+            name: Skrivbord
         title: Louise rum
         show_header_toggle: false
         state_color: true
@@ -1036,6 +1041,8 @@ views:
       - type: entities
         entities:
           - sensor.uterum_temperatur
+          - sensor.uterum_luftfuktighet
+          - sensor.uterum_mogelrisk
           - entity: light.uterum_fonster
             name: Fönster
           - entity: light.uterum_led
@@ -1053,6 +1060,7 @@ views:
           - sensor.pa_vinden
           - sensor.vinden_temperature
           - sensor.vinden_luftfuktighet
+          - sensor.vind_mogelrisk
         title: Vinden
         show_header_toggle: false
         state_color: true
@@ -1071,6 +1079,7 @@ views:
         entities:
           - sensor.friggebod_temperatur
           - sensor.friggebod_luftfuktighet
+          - sensor.friggebod_mogelrisk
           - entity: switch.friggebod_fonster
             name: Fönster
           - entity: switch.friggebod_elvarme
@@ -1082,6 +1091,7 @@ views:
         entities:
           - sensor.husvagn_temperature
           - sensor.husvagn_humidity
+          - sensor.husvagn_mogelrisk
         title: Husvagn
         show_header_toggle: false
         state_color: true
@@ -1089,6 +1099,7 @@ views:
         entities:
           - sensor.forrad_temperature
           - sensor.forrad_luftfuktighet
+          - sensor.forrad_mogelrisk
           - sensor.apple_tv
           - switch.forrad_elvarme
           - input_text.forrad_klimat_status
@@ -1111,6 +1122,7 @@ views:
           - sensor.ute
           - sensor.ute_friggebod_temperature
           - sensor.ute_friggebod_humidity
+          - sensor.ute_mogelrisk
           - sensor.ljusstyrka
           - sensor.uterum_lufttryck
           - light.huvudentre2
@@ -1118,6 +1130,7 @@ views:
           - light.forrad_fasad
           - light.friggebod_fasad
           - light.friggebod_ute_2
+          - light.stralkastare_husgavel
 #          - switch.tradack_radio
           - switch.tradgard
           - switch.tradack_belysning

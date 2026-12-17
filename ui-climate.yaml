@@ -661,6 +661,14 @@ views:
         name: Mögelrisk
         icon: mdi:mushroom
 
+      # Manuell styrning endast - inga automationer är kopplade till värmefläkten
+      - type: tile
+        entity: switch.stickpropp_8
+        name: Värmefläkt
+        icon: mdi:fan
+        tap_action:
+          action: toggle
+
       - type: history-graph
         title: Uterum senaste dygnet
         hours_to_show: 24

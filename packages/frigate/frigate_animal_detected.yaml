@@ -41,7 +41,7 @@
 #   - If cams_animal_backside_active stays on for 10 minutes, force the radio switch off
 #
 # Controlled entities:
-# - switch.shellyoutdoorsg3_e4b063f3674c (physically a radio - animal deterrent)
+# - switch.tradack_radio (physically a radio - animal deterrent)
 # - light.stralkastare_husgavel
 # - light.kamera5_stralkastare
 # - light.kamera6_stralkastare
@@ -70,10 +70,10 @@ template:
       - name: frigate_debug_animal_backside
         unique_id: frigate_debug_animal_backside
         state: >-
-          Radio: {{ states('switch.shellyoutdoorsg3_e4b063f3674c') }}, Strålkastare: {{ 'on' if is_state('light.stralkastare_husgavel', 'on') or is_state('light.kamera5_stralkastare', 'on') or is_state('light.kamera6_stralkastare', 'on') or is_state('light.kamera8_stralkastare', 'on') else 'off' }}
+          Radio: {{ states('switch.tradack_radio') }}, Strålkastare: {{ 'on' if is_state('light.stralkastare_husgavel', 'on') or is_state('light.kamera5_stralkastare', 'on') or is_state('light.kamera6_stralkastare', 'on') or is_state('light.kamera8_stralkastare', 'on') else 'off' }}
         attributes:
-          radio_control_entity: switch.shellyoutdoorsg3_e4b063f3674c
-          radio_state: "{{ states('switch.shellyoutdoorsg3_e4b063f3674c') }}"
+          radio_control_entity: switch.tradack_radio
+          radio_state: "{{ states('switch.tradack_radio') }}"
           animal_detected: "{{ is_state('binary_sensor.cams_animal_backside_active', 'on') }}"
           person_detected: "{{ is_state('binary_sensor.cams_person_backside_north_active', 'on') }}"
           lux: "{{ states('sensor.ljusstyrka') }}"
@@ -155,7 +155,7 @@ automation:
                     below: 10
               - service: switch.turn_on
                 target:
-                  entity_id: switch.shellyoutdoorsg3_e4b063f3674c
+                  entity_id: switch.tradack_radio
 
           # Turn off light if no motion is detected after 20 seconds
           - conditions:
@@ -171,7 +171,7 @@ automation:
                     state: 'off'
               - service: switch.turn_off
                 target:
-                  entity_id: switch.shellyoutdoorsg3_e4b063f3674c
+                  entity_id: switch.tradack_radio
 
   ###################################
   ### Animal Motion Light Control ###
@@ -351,7 +351,7 @@ automation:
             sequence:
               - service: switch.turn_on
                 target:
-                  entity_id: switch.shellyoutdoorsg3_e4b063f3674c
+                  entity_id: switch.tradack_radio
 
           # Turn off light if no motion is detected after 30 seconds
           - conditions:
@@ -367,7 +367,7 @@ automation:
                     state: 'off'
               - service: switch.turn_off
                 target:
-                  entity_id: switch.shellyoutdoorsg3_e4b063f3674c
+                  entity_id: switch.tradack_radio
 
   ###############################
   ### Animal Detection Notify ###
@@ -469,7 +469,7 @@ automation:
     action:
       - service: switch.turn_off
         target:
-          entity_id: switch.shellyoutdoorsg3_e4b063f3674c
+          entity_id: switch.tradack_radio
 
 ######################################
 ### Script: Reset Animal detection ###
@@ -498,7 +498,7 @@ script:
       # Turn off the radio and all lights controlled by the automations
       - service: switch.turn_off
         target:
-          entity_id: switch.shellyoutdoorsg3_e4b063f3674c
+          entity_id: switch.tradack_radio
       - service: light.turn_off
         target:
           entity_id:

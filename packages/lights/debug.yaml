@@ -53,7 +53,7 @@ template:
             {'name': 'Uterum fönster', 'entity': 'light.uterum_fonster', 'mute': 'input_boolean.monitor_light_uterum_fonster'},
             {'name': 'Uterum fotogenlampa', 'entity': 'light.uterum_fotogenlampa', 'mute': 'input_boolean.monitor_light_uterum_fotogenlampa'},
             {'name': 'Trädgård', 'entity': 'switch.tradgard', 'mute': 'input_boolean.monitor_light_tradgard'},
-            {'name': 'Trädäck', 'entity': 'switch.shellyoutdoorsg3_e4b063f8f840', 'mute': 'input_boolean.monitor_light_shellyoutdoorsg3_e4b063f8f840'},
+            {'name': 'Trädäck', 'entity': 'switch.tradack_belysning', 'mute': 'input_boolean.monitor_light_tradack_belysning'},
             {'name': 'Friggebod fönster', 'entity': 'switch.friggebod_fonster', 'mute': 'input_boolean.monitor_light_friggebod_fonster'},
             {'name': 'Friggebod ute', 'entity': 'light.friggebod_ute_2', 'mute': 'input_boolean.monitor_light_friggebod_ute_2'},
             {'name': 'Spabad Vänster', 'entity': 'light.spabad_v', 'mute': 'input_boolean.monitor_light_spabad'},
@@ -116,7 +116,7 @@ template:
               {'name': 'Uterum fönster', 'entity': 'light.uterum_fonster', 'mute': 'input_boolean.monitor_light_uterum_fonster'},
               {'name': 'Uterum fotogenlampa', 'entity': 'light.uterum_fotogenlampa', 'mute': 'input_boolean.monitor_light_uterum_fotogenlampa'},
               {'name': 'Trädgård', 'entity': 'switch.tradgard', 'mute': 'input_boolean.monitor_light_tradgard'},
-              {'name': 'Trädäck', 'entity': 'switch.shellyoutdoorsg3_e4b063f8f840', 'mute': 'input_boolean.monitor_light_shellyoutdoorsg3_e4b063f8f840'},
+              {'name': 'Trädäck', 'entity': 'switch.tradack_belysning', 'mute': 'input_boolean.monitor_light_tradack_belysning'},
               {'name': 'Friggebod fönster', 'entity': 'switch.friggebod_fonster', 'mute': 'input_boolean.monitor_light_friggebod_fonster'},
               {'name': 'Friggebod ute', 'entity': 'light.friggebod_ute_2', 'mute': 'input_boolean.monitor_light_friggebod_ute_2'},
               {'name': 'Spabad Vänster', 'entity': 'light.spabad_v', 'mute': 'input_boolean.monitor_light_spabad'},
@@ -175,7 +175,7 @@ template:
               {'name': 'Uterum fönster', 'mute': 'input_boolean.monitor_light_uterum_fonster'},
               {'name': 'Uterum fotogenlampa', 'mute': 'input_boolean.monitor_light_uterum_fotogenlampa'},
               {'name': 'Trädgård', 'mute': 'input_boolean.monitor_light_tradgard'},
-              {'name': 'Trädäck', 'mute': 'input_boolean.monitor_light_shellyoutdoorsg3_e4b063f8f840'},
+              {'name': 'Trädäck', 'mute': 'input_boolean.monitor_light_tradack_belysning'},
               {'name': 'Friggebod fönster', 'mute': 'input_boolean.monitor_light_friggebod_fonster'},
               {'name': 'Friggebod ute', 'mute': 'input_boolean.monitor_light_friggebod_ute_2'},
               {'name': 'Spabad', 'mute': 'input_boolean.monitor_light_spabad'},
@@ -562,11 +562,11 @@ template:
           current_option: "{{ states('input_select.light_garden') | trim }}"
           reality_status: >-
             {% set selected = states('input_select.light_garden') | trim %}
-            {% set on = expand('switch.tradgard', 'switch.shellyoutdoorsg3_e4b063f8f840', 'switch.friggebod_fonster', 'light.friggebod_ute_2') | selectattr('state', 'eq', 'on') | map(attribute='name') | list %}
+            {% set on = expand('switch.tradgard', 'switch.tradack_belysning', 'switch.friggebod_fonster', 'light.friggebod_ute_2') | selectattr('state', 'eq', 'on') | map(attribute='name') | list %}
             {% if selected == 'Släckt' and on %}Avvikelse: {{ on | count }} lampa(or) är tänd(a)
             {% elif selected != 'Släckt' and not on %}Avvikelse: läget {{ selected }} är valt men alla övervakade lampor är släckta
             {% else %}Stämmer med valt läge{% endif %}
-          lights_on: "{{ expand('switch.tradgard', 'switch.shellyoutdoorsg3_e4b063f8f840', 'switch.friggebod_fonster', 'light.friggebod_ute_2') | selectattr('state', 'eq', 'on') | map(attribute='name') | list | join(', ') or 'Inga' }}"
+          lights_on: "{{ expand('switch.tradgard', 'switch.tradack_belysning', 'switch.friggebod_fonster', 'light.friggebod_ute_2') | selectattr('state', 'eq', 'on') | map(attribute='name') | list | join(', ') or 'Inga' }}"
           home_status: "{{ states('input_select.home_status') | trim }}"
           track_state: "{{ states('group.track_for_home_devices') | trim }}"
           lux: "{{ states('sensor.ljusstyrka') }}"

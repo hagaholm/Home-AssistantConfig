@@ -40,7 +40,7 @@
   'light.stralkastare_husgavel','light.kamera5_stralkastare','light.kamera6_stralkastare','light.kamera8_stralkastare','light.kamera9_stralkastare','light.kamera10_stralkastare',
   'siren.kamera5_siren','siren.kamera6_siren','siren.kamera8_siren','siren.kamera9_siren','siren.kamera10_siren',
   'number.kamera5_volym','number.kamera6_volym','number.kamera8_volym','number.kamera9_volym','number.kamera10_volym',
-  'switch.shellyoutdoorsg3_e4b063f3674c',
+  'switch.tradack_radio',
   'counter.frigate_alerts_sover','counter.frigate_alerts_nar_ingen_ar_hemma','input_button.nollstall_frigate_alerts_nar_ingen_ar_hemma'
 ] %}
 {% set finns = states | map(attribute='entity_id') | list %}

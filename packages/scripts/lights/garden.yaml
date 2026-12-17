@@ -66,7 +66,7 @@ script:
 #
 # HÅRDVARA:
 # - switch.tradgard
-# - switch.shellyoutdoorsg3_e4b063f8f840 (Trädäck uterum)
+# - switch.tradack_belysning (Trädäck uterum)
 # - switch.friggebod_fonster
 # - light.friggebod_ute_2
 #
@@ -87,9 +87,9 @@ script:
       - service: switch.turn_on
         entity_id: switch.tradgard
       - condition: template
-        value_template: "{{ states('switch.shellyoutdoorsg3_e4b063f8f840') != 'unavailable' }}"
+        value_template: "{{ states('switch.tradack_belysning') != 'unavailable' }}"
       - service: switch.turn_on
-        entity_id: switch.shellyoutdoorsg3_e4b063f8f840
+        entity_id: switch.tradack_belysning
       - condition: template
         value_template: "{{ states('switch.friggebod_fonster') != 'unavailable' }}"
       - service: switch.turn_on
@@ -113,9 +113,9 @@ script:
       - service: switch.turn_off
         entity_id: switch.tradgard
       - condition: template
-        value_template: "{{ states('switch.shellyoutdoorsg3_e4b063f8f840') != 'unavailable' }}"
+        value_template: "{{ states('switch.tradack_belysning') != 'unavailable' }}"
       - service: switch.turn_off
-        entity_id: switch.shellyoutdoorsg3_e4b063f8f840
+        entity_id: switch.tradack_belysning
       - condition: template
         value_template: "{{ states('switch.friggebod_fonster') != 'unavailable' }}"
       - service: switch.turn_off

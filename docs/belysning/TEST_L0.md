@@ -95,7 +95,7 @@ Som i [klimat L0](../klimat_ventilation/TEST_L0.md#2-förutsättningar): Python 
   'light.uterum_led','light.uterum_fotogenlampa','light.uterum_fonster',
   'light.spabad_v','light.spabad_m','light.spabad_h',
   'light.friggebod_fasad','light.forrad_fasad','light.tvattstugan_fasad','light.huvudentre2',
-  'switch.tradgard','switch.shellyoutdoorsg3_e4b063f8f840','switch.friggebod_fonster','light.friggebod_ute_2',
+  'switch.tradgard','switch.tradack_belysning','switch.friggebod_fonster','light.friggebod_ute_2',
   'light.stralkastare_husgavel','light.kamera5_stralkastare','light.kamera6_stralkastare'
 ] %}
 {% set finns = states | map(attribute='entity_id') | list %}

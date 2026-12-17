@@ -32,7 +32,7 @@
 | `camera.kamera5_snapshots_clear`, `camera.kamera6_snapshots_clear`, `camera.kamera{8,9,10}_hog_klarhet` | Ögonblicksbilder |
 | `light.stralkastare_husgavel`, `light.kamera{5,6,8,9,10}_stralkastare` | Strålkastare |
 | `siren.kamera{5,6,8,9,10}_siren`, `number.kamera{5,6,8,9,10}_volym` | Reolink |
-| `switch.shellyoutdoorsg3_e4b063f3674c` | Radio på altanen |
+| `switch.tradack_radio` | Radio på altanen |
 | `counter.frigate_alerts_sover`, `counter.frigate_alerts_nar_ingen_ar_hemma`, `input_button.nollstall_frigate_alerts_nar_ingen_ar_hemma` | Skapade i gränssnittet, inte i YAML |
 | `input_select.home_status`, `sensor.ljusstyrka`, `input_number.ljusstyrka_40` | Närvaro, belysning |
 | `notify.mobile_app_sm_a528b` | Notiser |

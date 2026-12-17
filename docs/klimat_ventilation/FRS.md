@@ -114,6 +114,7 @@ Prioritet: **M** = måste, **B** = bör, **K** = kan.
 | FRS-OV-02 | Uterum ska larma när temperaturen är över 35 °C i 10 min. | B |
 | FRS-OV-03 | Ute ska visa absolut fukt och mögelrisk. Utevärdena ger bara information, inget larm. | M |
 | FRS-OV-04 | Badrum, Tvättstuga och Vind ska visa mögelrisk i dashboarden. | B |
+| FRS-OV-05 | Uterummets värmefläkt ska kunna slås av och på manuellt från fliken Uterum. Inga automationer får styra den. | B |
 
 ### 5.6 Ventilation (FTX)
 

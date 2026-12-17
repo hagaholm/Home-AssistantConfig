@@ -63,6 +63,7 @@ Entiteter som klimatpaketen läser eller styr men som definieras någon annansta
 | `sensor.friggebod_temperatur`, `sensor.friggebod_luftfuktighet` | Givare | Friggebod |
 | `sensor.husvagn_temperature`, `sensor.husvagn_humidity` | Givare | Husvagn |
 | `sensor.uterum_temperatur`, `sensor.uterum_luftfuktighet` | Givare | Uterum |
+| `switch.uterum_varmeflakt` | Strömbrytare (IKEA-plugg via HomeKit) | Endast manuell styrning från fliken Uterum. Inga automationer eller skript får styra den |
 | `sensor.ute`, `sensor.ute_friggebod_humidity` | Givare | Ute, reserv för blueprint, FTX |
 | `sensor.badrum_temperatur`, `sensor.badrum_luftfuktighet` | Givare | Mögelrisk badrum, FTX |
 | `sensor.tvattstuga_temperature`, `sensor.tvattstuga_humidity` | Givare | Mögelrisk tvättstuga |

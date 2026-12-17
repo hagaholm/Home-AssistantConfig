@@ -257,7 +257,7 @@ Lägesautomationen sätter lampan till exakt vald nivå. En manuellt dimmad lamp
 | 6 | Mörkt och 12–05 och spårning not_home | Tänd |
 | 7 | Annars | (aktuellt) |
 
-Tänd = `switch.tradgard`, `switch.shellyoutdoorsg3_e4b063f8f840`, `switch.friggebod_fonster` och `light.friggebod_ute_2` på. Resolvern körs vid start, ändrad hemstatus, ändrad spårning och när luxen passerar 40 eller 60.
+Tänd = `switch.tradgard`, `switch.tradack_belysning`, `switch.friggebod_fonster` och `light.friggebod_ute_2` på. Resolvern körs vid start, ändrad hemstatus, ändrad spårning och när luxen passerar 40 eller 60.
 
 ### SRS-L-UT-01 Uterum (FRS-L-UT-01–04)
 

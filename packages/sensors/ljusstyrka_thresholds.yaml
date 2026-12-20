@@ -255,7 +255,7 @@ automation:
 
     trigger:
       - platform: template
-        value_template: "{{ (states('sensor.ljusstyrka') | int(0)) < (states('input_number.kitchen_light_on') | int(0)) }}"
+        value_template: "{{ is_number(states('sensor.ljusstyrka')) and (states('sensor.ljusstyrka') | int(0)) < (states('input_number.kitchen_light_on') | int(0)) }}"
 
     condition:
       condition: and
@@ -300,7 +300,7 @@ automation:
 
     trigger:
       - platform: template
-        value_template: "{{ (states('sensor.ljusstyrka') | int(0)) < (states('input_number.morning_light_on') | int(0)) }}"
+        value_template: "{{ is_number(states('sensor.ljusstyrka')) and (states('sensor.ljusstyrka') | int(0)) < (states('input_number.morning_light_on') | int(0)) }}"
 
     condition:
       condition: and
@@ -345,7 +345,7 @@ automation:
 
     trigger:
       - platform: template
-        value_template: "{{ (states('sensor.ljusstyrka') | int(0)) < (states('input_number.daylight_on') | int(0)) }}"
+        value_template: "{{ is_number(states('sensor.ljusstyrka')) and (states('sensor.ljusstyrka') | int(0)) < (states('input_number.daylight_on') | int(0)) }}"
 
     condition:
       condition: and
@@ -390,7 +390,7 @@ automation:
 
     trigger:
       - platform: template
-        value_template: "{{ (states('sensor.ljusstyrka') | int(0)) < (states('input_number.awaylight_on') | int(0)) }}"
+        value_template: "{{ is_number(states('sensor.ljusstyrka')) and (states('sensor.ljusstyrka') | int(0)) < (states('input_number.awaylight_on') | int(0)) }}"
 
     condition:
       condition: and

@@ -16,8 +16,10 @@ script:
           # External state reads
           home_status: "{{ states('input_select.home_status') }}"
           track_state: "{{ states('group.track_for_home_devices') }}"
-          # NOTE: unknown/unavailable behaves as False (safe fail-open for manual override)
+          # NOTE: unknown/unavailable räknas inte som arbetsdag för släckning efter 22,
+          # men tändning kräver att sensorn uttryckligen är 'off' (AVV-L-08).
           workday_tomorrow: "{{ is_state('binary_sensor.workday_tomorrow', 'on') }}"
+          free_tomorrow: "{{ is_state('binary_sensor.workday_tomorrow', 'off') }}"
           lux: "{{ states('sensor.ljusstyrka') | float(none) }}"
           lux_5: "{{ states('input_number.ljusstyrka_5') | float(5) }}"
           current_option: "{{ states('input_select.light_outside') }}"
@@ -41,7 +43,7 @@ script:
               Släckt
             {% elif is_time_after_22 and workday_tomorrow %}
               Släckt
-            {% elif is_time_12_2145 and is_dark and (not workday_tomorrow) %}
+            {% elif is_time_12_2145 and is_dark and free_tomorrow %}
               Tänd
             {% else %}
               {{ current_option }}

@@ -197,7 +197,7 @@ I läge Av sätter lägesautomationen tillbaka `light_kitchen` till Släckt om n
 | `delay_1min` | Nivå varken 25% eller Släckt | `kitchen_set_correct_mode` |
 | Övriga (standardgren) | – | `kitchen_set_correct_mode` |
 
-Standardgrenen körs också när `delay_30s` kommer och nivån är 50 % eller 100 % (AVV-L-02).
+`delay_30s` med nivå 50 % eller 100 % gör inget (AVV-L-02, rättad 2026-12-20).
 
 ## 6. Badrum
 
@@ -358,7 +358,7 @@ När hemstatus blir Sover: `remote.harmony_hub` av, 15 s paus, sedan stereo, TV 
 | ID | Avvikelse | Krav | Förslag |
 |---|---|---|---|
 | AVV-L-01 | `daylights_on`, `daylights_on_morning` och `eveninglights_on` sätter hemstatus till Hemma. Att välja Dag, Förmiddag eller Kväll (även via knappen "Dagbelysning" eller när TV-ljusläget stängs av) ändrar därför hemstatus, vilket påverkar kamerornas larm och all annan belysning. | FRS-L-ALL-11 | Beslut i FL-01. Annars: ta bort raden ur skripten. |
-| AVV-L-02 | När köket blir tomt släcks 50 % och 100 % redan efter 30 s, inte efter 1 min. `delay_30s` med nivå 50/100 % matchar ingen gren och faller till standardgrenen, som kör `kitchen_set_correct_mode`. | FRS-L-KO-06 | Lägg till en gren för `delay_30s` som inte gör något när nivån inte är 25 %. |
+| AVV-L-02 | **Rättad 2026-12-20** (egen gren för `delay_30s`; verifiera med L1 i TEST_L1). När köket blir tomt släcks 50 % och 100 % redan efter 30 s, inte efter 1 min. `delay_30s` med nivå 50/100 % matchar ingen gren och faller till standardgrenen, som kör `kitchen_set_correct_mode`. | FRS-L-KO-06 | Lägg till en gren för `delay_30s` som inte gör något när nivån inte är 25 %. |
 | AVV-L-03 | **Rättad 2026-12-20** (tändtriggarna kräver numeriskt värde; verifiera med L1 i TEST_L1). Automationerna för utegivaren läser `sensor.ljusstyrka` med `int(0)`. När givaren blir otillgänglig räknas det som 0 lx och tändflaggorna slås på (köks-, morgon-, dag- och bortaljus). | FRS-L-ALL-08 | Kontrollera att värdet är ett tal, som köksgivarens automationer gör. |
 | AVV-L-04 | "Hall släck belysning" kör `hall_set_correct_mode` utan att kontrollera `lights_auto_halltak`. Resolvern triggar dessutom redan på samma ändring. | FRS-L-ALL-02 | Ta bort automationen, eller lägg till villkoret. |
 | AVV-L-05 | En manuellt dimmad halltaklampa ställs om till närmaste fasta nivå. | FRS-L-HA-04 | Bekräfta att det är önskat. |

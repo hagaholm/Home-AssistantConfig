@@ -197,6 +197,12 @@ automation:
             sequence:
               - service: script.kitchen_set_correct_mode
 
+          # 30 s gäller bara nivå 25 %; övriga nivåer väntar på delay_1min
+          - conditions:
+              - condition: template
+                value_template: "{{ trigger.id == 'delay_30s' }}"
+            sequence: []
+
           - conditions:
               - condition: template
                 value_template: "{{ trigger.id == 'delay_1min' and states('input_select.light_kitchen') != '25%' and states('input_select.light_kitchen') != 'Släckt' }}"

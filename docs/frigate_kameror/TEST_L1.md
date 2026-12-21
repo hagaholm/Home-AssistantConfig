@@ -48,13 +48,14 @@ Kör när det är mörkt (lux under 40 respektive 10).
 
 | Test | Krav | Steg | Förväntat |
 |---|---|---|---|
-| L1-K-IN-01 | SRS-K-IN-01 · FRS-K-IN-01 | Sover. Gå framför cam5 | Volym 50, siren 5 s, volym 0, räknare 1, notis "Cam5 Intruder Alarm" |
+| L1-K-IN-01 | SRS-K-IN-01 · FRS-K-IN-01 | Sover. Gå framför cam5 | Volym 80, siren 5 s, volym 0, räknare 1, notis "Cam5 Intruder Alarm" |
 | L1-K-IN-02 | FRS-K-IN-03 | Gå framför cam5 igen inom 20 s | Ingen siren |
 | L1-K-IN-03 | FRS-K-IN-03 | Efter 20 s, två gånger till | Andra gången siren (räknare 2), tredje gången inte |
 | L1-K-IN-04 | FRS-K-IN-02 | Sover. Gå framför cam9 | Siren 2 s på volym 20, notis |
 | L1-K-IN-05 | SRS-K-IN-02 · FRS-K-IN-04 | Slå på `siren.kamera5_siren` manuellt | Avstängd efter 6 s, volym 0, notis "Failsafe" |
 | L1-K-IN-06 | FRS-K-IN-01 | Hemma. Gå framför cam5 | Ingen siren |
 | L1-K-IN-07 | SRS-K-IN-03 · FRS-K-IN-05 | Starta om HA | Alla sirener av och volymer 0 (L0-K-06). Räknarna 0 (AVV-K-04) |
+| L1-K-IN-08 | SRS-K-IN-04 · FRS-K-IN-06 | Slå på siren, dra kamerans ström, sätt tillbaka den | Efter återanslutning: siren av och volym 0 |
 
 ### 2.4 Diagnostik och gränssnitt
 

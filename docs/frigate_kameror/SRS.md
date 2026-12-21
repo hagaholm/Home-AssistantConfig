@@ -96,7 +96,7 @@ MQTT `frigate/reviews` med `severity: alert` (ny, eller uppgraderad till alert).
 
 | Kamera | Utlösare | Villkor | Siren | Volym |
 |---|---|---|---|---|
-| cam5, cam6 | `binary_sensor.cam<N>_person_occupancy` → on | Sover/Borta, räknare < 2, > 20 s sedan förra | 5 s | 50 |
+| cam5, cam6 | `binary_sensor.cam<N>_person_occupancy` → on | Sover/Borta, räknare < 2, > 20 s sedan förra | 5 s | 80 |
 | cam9 | samma | samma | 2 s | 20 |
 
 Volymen sätts först, sedan siren på, paus, siren av, volym 0, räknare +1, senaste tid sparas, notis. Räknarna `counter.intruder_alarm_cam<N>_daily_count` nollställs 00:00 och har `initial: 0`.
@@ -108,6 +108,10 @@ Om siren är på i 6 s (cam9: 4 s): siren av, volym 0, notis.
 ### SRS-K-IN-03 Start (FRS-K-IN-05)
 
 Vid start: alla fem sirener av, sedan alla volymer 0.
+
+### SRS-K-IN-04 Återanslutning (FRS-K-IN-06)
+
+Automationen `cam_siren_reset_on_reconnect`: när `siren.kamera{5,6,8,9,10}_siren` eller `number.kamera{5,6,8,9,10}_volym` går från unavailable väntas tills båda är tillgängliga (max 30 s), sedan siren av och volym 0.
 
 ## 7. Media (FRS-K-ME-01)
 

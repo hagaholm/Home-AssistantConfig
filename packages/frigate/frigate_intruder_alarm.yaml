@@ -94,6 +94,52 @@ automation:
         data:
           value: 0
 
+#####################################
+  # Om en kamera tappar kontakten medan sirenen är på går avstängningen inte fram
+  # (failsafen ovan avbryts när sirenen blir unavailable). När kamerans siren eller
+  # volym kommer tillbaka stängs sirenen därför av och volymen sätts till 0.
+  - alias: Cam Siren Reset On Reconnect
+    id: "cam_siren_reset_on_reconnect"
+    mode: queued
+    max: 10
+    trigger:
+      - platform: state
+        entity_id:
+          - siren.kamera5_siren
+          - siren.kamera6_siren
+          - siren.kamera8_siren
+          - siren.kamera9_siren
+          - siren.kamera10_siren
+          - number.kamera5_volym
+          - number.kamera6_volym
+          - number.kamera8_volym
+          - number.kamera9_volym
+          - number.kamera10_volym
+        from: "unavailable"
+
+    variables:
+      cam: "{{ trigger.entity_id.split('.')[1].split('_')[0] }}"
+
+    action:
+      # Vänta tills både siren och volym är tillgängliga igen (max 30 s)
+      - wait_template: >
+          {{ not is_state('siren.' ~ cam ~ '_siren', ['unavailable', 'unknown'])
+             and not is_state('number.' ~ cam ~ '_volym', ['unavailable', 'unknown']) }}
+        timeout: "00:00:30"
+        continue_on_timeout: false
+
+      - service: siren.turn_off
+        target:
+          entity_id: "siren.{{ cam }}_siren"
+
+      - delay: "00:00:01"
+
+      - service: number.set_value
+        target:
+          entity_id: "number.{{ cam }}_volym"
+        data:
+          value: 0
+
 #############
 ### cam 5 ###
 #############
@@ -134,7 +180,7 @@ automation:
         target:
           entity_id: number.kamera5_volym
         data:
-          value: 50
+          value: 80
 
       - service: siren.turn_on
         target:
@@ -169,7 +215,7 @@ automation:
           title: "Cam5 Intruder Alarm"
           message: >-
             Person detected by Cam5 occupancy sensor while {{ states('input_select.home_status') }}.
-            Siren activated for 5 seconds at 50%.
+            Siren activated for 5 seconds at 80%.
 
   - alias: Cam5 Intruder Alarm Daily Reset
     id: '81119011564401'
@@ -250,7 +296,7 @@ automation:
         target:
           entity_id: number.kamera6_volym
         data:
-          value: 50
+          value: 80
 
       - service: siren.turn_on
         target:
@@ -285,7 +331,7 @@ automation:
           title: "Cam6 Intruder Alarm"
           message: >-
             Person detected by Cam6 occupancy sensor while {{ states('input_select.home_status') }}.
-            Siren activated for 5 seconds at 50%.
+            Siren activated for 5 seconds at 80%.
 
   - alias: Cam6 Intruder Alarm Daily Reset
     id: '81119011564403'

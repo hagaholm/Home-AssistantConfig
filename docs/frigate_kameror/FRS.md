@@ -64,6 +64,7 @@ Prioritet: **M** = måste, **B** = bör, **K** = kan.
 | FRS-K-IN-03 | Varje kamera får larma högst 2 gånger per dygn och med minst 20 s mellanrum. | M |
 | FRS-K-IN-04 | En siren som blir kvar på ska stängas av automatiskt och ägaren ska få veta det. | M |
 | FRS-K-IN-05 | Efter omstart ska alla sirener vara avstängda och sirenvolymen 0. | M |
+| FRS-K-IN-06 | När en kamera kommer tillbaka efter tappad kontakt ska dess siren stängas av och volymen sättas till 0. | M |
 
 ### 2.5 Media och diagnostik
 

@@ -120,6 +120,8 @@ For a concise package-by-package checklist (resolver + `*_set_correct_mode` + st
 - Use `input_select` as a “desired scene” (source of truth).
 - A resolver automation recalculates the correct option and updates the `input_select` via a `*_set_correct_mode` script.
 - A state machine automation listens to `input_select` changes and calls the corresponding “effect” script.
+- State machines (and the inside resolver) run in `mode: restart`, so a fast change of the `input_select` cancels the old effect and always ends in the latest mode. With `mode: single` the second change was dropped.
+- Scene scripts that switch several lamps call `script.reliable_power_command` (`packages/scripts/lights/reliable.yaml`). It sends the command through a separate worker script, so an error such as a disconnected DIRIGERA does not stop the other lamps. It then waits for the actual on/off state and retries up to 4 times. If a lamp still does not respond, it writes a warning to the log and creates the persistent notification “Ljus svarade inte”.
 
 ### Indoor lighting
 
@@ -452,6 +454,7 @@ Run `py extra/ha_docs_sync.py` to refresh it.
   - [packages/scripts/lights/inside.yaml](packages/scripts/lights/inside.yaml)
   - [packages/scripts/lights/kitchen.yaml](packages/scripts/lights/kitchen.yaml)
   - [packages/scripts/lights/outdoor_room.yaml](packages/scripts/lights/outdoor_room.yaml)
+  - [packages/scripts/lights/reliable.yaml](packages/scripts/lights/reliable.yaml)
   - [packages/scripts/lights/spabad.yaml](packages/scripts/lights/spabad.yaml)
 - **packages/sensors/**
   - [packages/sensors/command_line_sensors.yaml](packages/sensors/command_line_sensors.yaml)

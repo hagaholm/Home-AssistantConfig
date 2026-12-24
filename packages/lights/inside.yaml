@@ -85,7 +85,9 @@ automation:
 
   - alias: Innebelysning
     id: '1735304100020'
-    mode: single
+    # restart: snabba ändringar av select:en får inte tappas (mode single
+    # slängde dem med "Already running"); senaste värdet ska alltid vinna.
+    mode: restart
 
     trigger:
       - platform: state
@@ -221,7 +223,9 @@ automation:
   ########################################
   - alias: Innebelysning resolver
     id: '1735604100091'
-    mode: single
+    # restart: snabba ändringar av select:en får inte tappas (mode single
+    # slängde dem med "Already running"); senaste värdet ska alltid vinna.
+    mode: restart
 
     condition:
       - condition: state

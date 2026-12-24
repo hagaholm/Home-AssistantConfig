@@ -4,8 +4,8 @@
 
 | | |
 |---|---|
-| Version | 0.1 (utkast) |
-| Datum | 2026-11-30 |
+| Version | 0.2 (utkast) |
+| Datum | 2026-12-24 |
 | Verifierar | [SRS.md](SRS.md) och [FRS.md](FRS.md) |
 
 ## 1. Förutsättningar
@@ -23,7 +23,8 @@
 | L1-N-03 | FRS-N-KV-01 | Hemma, TV på. Gå in i köket | Enligt FRS: TV förblir på. **Känd avvikelse AVV-N-01:** stereo, TV och subbas stängs av efter 15 s |
 | L1-N-04 | FRS-N-HS-03 | Sover, 05–21. Gå in i köket | Hemma |
 | L1-N-05 | FRS-N-HS-03 | Sover, efter 21:00. Gå in i köket | Fortfarande Sover |
-| L1-N-06 | SRS-N-HS-02 · FRS-N-HS-04 | Tryck "Godnatt" | Sover; inne, kök, trädgård, spabad och uterum släckta; fasad i nattläge; media av efter 15 s |
+| L1-N-06 | SRS-N-HS-02 · FRS-N-HS-04, HS-09 | Tryck "Godnatt" | Sover; inne, kök, trädgård, spabad och uterum släckta; fasad i nattläge; media av efter 15 s. Spårningen av `script.goodnight_verify` visar en körning cirka 15 s senare utan fel |
+| L1-N-06b | SRS-N-HS-02 · FRS-N-HS-09 | Som L1-N-06, men dra ur strömmen till DIRIGERA strax innan och sätt tillbaka efter cirka 10 s | Allt som ska vara släckt är släckt inom cirka 1 min. Annars notisen "Ljus svarade inte" (belysning L1-L-GE-09) |
 | L1-N-07 | FRS-N-HS-04 | Kör `script.goodnight_10_min` | Ingenting i 10 min, sedan som L1-N-06 |
 | L1-N-08 | FRS-N-HS-05 | Säg godnatt till röstassistenten (eller slå på `switch.ha_godnatt`) | Som L1-N-06; switchen av efter 5 s |
 | L1-N-09 | FRS-N-HS-07 | Starta om HA | Hemstatus samma som före |

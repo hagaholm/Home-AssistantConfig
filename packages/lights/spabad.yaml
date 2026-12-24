@@ -117,7 +117,9 @@ automation:
   #######################################################
   - alias: Spabadbelysning (input_select)
     id: 'light_outside_changed'
-    mode: single
+    # restart: snabba ändringar av select:en får inte tappas (mode single
+    # slängde dem med "Already running"); senaste värdet ska alltid vinna.
+    mode: restart
     trigger:
       - platform: state
         entity_id: input_select.light_outside

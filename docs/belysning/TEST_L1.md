@@ -4,8 +4,8 @@
 
 | | |
 |---|---|
-| Version | 0.1 (utkast) |
-| Datum | 2026-11-28 |
+| Version | 0.2 (utkast) |
+| Datum | 2026-12-24 |
 | Verifierar | [SRS.md](SRS.md) och [FRS.md](FRS.md) |
 | Föregående nivå | [TEST_L0.md](TEST_L0.md) |
 
@@ -69,8 +69,8 @@ För varje steg läses läget (`input_select`), lamporna och debugsensorn `senso
 
 - **Krav:** SRS-L-NF-04 · FRS-L-KV-02
 - **Metod:** C (dra ur en lampa) eller B (`light.<lampa>` = `unavailable`)
-- **Steg:** Gör en lampa i inne-scenen otillgänglig och välj ett läge som tänder den.
-- **Förväntat:** Övriga lampor tänds. `sensor.diagnostics_lights_health` = `Fel` om lampan övervakas.
+- **Steg:** Gör en lampa i köket (t.ex. `light.kok_vitrinskap`) otillgänglig och välj 100 %. Gör om med en lampa i fasaden.
+- **Förväntat:** Övriga lampor tänds. Ingen notis, eftersom otillgängliga mål inte räknas. `sensor.diagnostics_lights_health` = `Fel` om lampan övervakas. Innebelysningens scener täcks inte än (AVV-L-14).
 
 #### L1-L-GE-06 Hälsostatus vid avvikelse
 
@@ -90,6 +90,19 @@ För varje steg läses läget (`input_select`), lamporna och debugsensorn `senso
 - **Krav:** SRS-L-GE-04 · FRS-L-ALL-10
 - **Metod:** C, vid läggdags
 - **Förväntat:** Harmony av; efter 15 s är stereo, TV och subbas av.
+
+#### L1-L-GE-09 Bryggan tappar anslutningen
+
+- **Krav:** SRS-L-GE-06 · FRS-L-KV-02, FRS-L-KV-05
+- **Metod:** C. Dra ur strömmen till DIRIGERA (eller nätverkskabeln).
+- **Steg:** 1. Med köket släckt: dra ur DIRIGERA och välj 100 % i `light_kitchen`. Sätt tillbaka DIRIGERA efter cirka 10 s. 2. Gör om, men låt DIRIGERA vara frånkopplad i 2 min.
+- **Förväntat:** Steg 1: lamporna tänds när DIRIGERA är tillbaka, inom cirka 30 s från valet. Spårningen av `reliable_power_command` visar mer än ett varv i `repeat`. Steg 2: efter 4 försök (cirka 35 s) en notis "Ljus svarade inte" och en varning från `custom.reliable_power_command` i loggen. Stäng notisen efteråt.
+
+#### L1-L-GE-10 Snabba lägesändringar
+
+- **Krav:** SRS-L-GE-07 · FRS-L-KV-04
+- **Steg:** Kör en sekvens utan paus i skriptredigeraren (kör utan att spara): `input_select.select_option` på `input_select.light_kitchen` med Släckt och direkt därefter med 100%. Gör om med `input_select.light_inside`: Släckt och direkt Morgon eller Dag.
+- **Förväntat:** Lamporna hamnar i det senare läget. Ingen "Already running" för lägesautomationerna i systemloggen.
 
 ### 4.2 Ljusnivåer
 
@@ -186,6 +199,13 @@ Läge `kitchen_light_mode` = Automatisk. Zon 1 = `..._presence_sensor_1`, zon 2/
 | 2 | Hemma, `kitchen_light_on` av, `morning_light_on` på, nivå Släckt | Zon 1 på | 50% |
 | 3 | Sover (C) | Zon 1 på | 25% |
 
+#### L1-L-KO-04 Bänken rapporteras före hela köket
+
+- **Krav:** SRS-L-KO-02 regel 1 · FRS-L-KO-02 (AVV-L-12)
+- **Metod:** B
+- **Steg:** Med 100 % och zon 2 och 3 av: sätt zon 1 = off. Inom 1 min: sätt zon 3 = on (zon 1 fortfarande off).
+- **Förväntat:** Nivån ligger kvar på 100 % och lamporna är tända. `sensor.lights_debug_kitchen` visar 100 % och `presence_any` = true. Släck genom att sätta zon 3 = off; köket släcks efter 1 min.
+
 #### L1-L-KO-03 Släckning när köket blir tomt
 
 - **Krav:** SRS-L-KO-03 · FRS-L-KO-06
@@ -273,7 +293,7 @@ L1-L-UT-01 – 04 körs med `christmas_light` av.
 
 | FRS | SRS | L1-test |
 |---|---|---|
-| FRS-L-ALL-01 | SRS 2 | L1-L-GE-01 |
+| FRS-L-ALL-01 | SRS 2 | L1-L-GE-01, L1-L-GE-10 |
 | FRS-L-ALL-02 | SRS-L-GE-01 | L1-L-GE-02 |
 | FRS-L-ALL-04 | SRS-L-GE-01 | L1-L-GE-03 |
 | FRS-L-ALL-05 | SRS-L-GE-02 | L1-L-GE-04 |
@@ -284,7 +304,7 @@ L1-L-UT-01 – 04 körs med `christmas_light` av.
 | FRS-L-ALL-11 | SRS-L-IN-03 | L1-L-GE-07 |
 | FRS-L-LUX-01 – 03 | SRS-L-LUX-01, 02 | L1-L-LUX-01, L1-L-LUX-02 |
 | FRS-L-IN-01 – 09 | SRS-L-IN-01 – 04 | L1-L-IN-01 – 12 |
-| FRS-L-KO-01 – 07 | SRS-L-KO-01 – 03 | L1-L-KO-01 – 03 |
+| FRS-L-KO-01 – 07 | SRS-L-KO-01 – 03 | L1-L-KO-01 – 04 |
 | FRS-L-BA-01 – 04 | SRS-L-BA-01 | L1-L-BA-01 – 05 |
 | FRS-L-HA-01 – 04 | SRS-L-HA-01, 02 | L1-L-HA-01 – 03 |
 | FRS-L-TR-01 – 04 | SRS-L-TR-01 | L1-L-TR-01 – 05 |
@@ -292,7 +312,9 @@ L1-L-UT-01 – 04 körs med `christmas_light` av.
 | FRS-L-SP-01 – 02 | SRS-L-SP-01 | L1-L-SP-01 – 04 |
 | FRS-L-FA-01 – 04 | SRS-L-FA-01 | L1-L-FA-01 – 05 |
 | FRS-L-KV-01 | SRS-L-NF-03 | L0-L-09, L1-L-GE-01 |
-| FRS-L-KV-02 | SRS-L-NF-04 | L1-L-GE-05 |
+| FRS-L-KV-02 | SRS-L-NF-04, SRS-L-GE-06 | L1-L-GE-05, L1-L-GE-09 |
+| FRS-L-KV-04 | SRS-L-GE-07, SRS-L-NF-07 | L1-L-GE-10, L1-L-KO-04 |
+| FRS-L-KV-05 | SRS-L-GE-06 | L1-L-GE-09 |
 
 FRS-L-ALL-03 och FRS-L-ALL-06 verifieras i L0 (L0-L-04, L0-L-07, L0-L-09).
 
@@ -308,12 +330,23 @@ FRS-L-ALL-03 och FRS-L-ALL-06 verifieras i L0 (L0-L-04, L0-L-07, L0-L-09).
 
 ## 7. Testprotokoll
 
+### Delverifiering 2026-12-24 (branch `b12`, ocommittade ändringar)
+
+L1-fallen ovan har inte körts. Följande prövades i drift med mål som inte påverkar hushållet:
+
+| Vad | Utfall | Kommentar |
+|---|---|---|
+| `reliable_power_command`, normalfall | OK | Släckning av redan släckta kökslampor: arbetaren fick lista och data rätt, kontrollen godkände direkt. |
+| Avbrott när anroparen stoppas (SRS-L-GE-06) | OK | Tillfälligt testskript (`restart`) som anropade ett omöjligt kommando; när det stoppades avslutades även omförsöken. Testskriptet borttaget. |
+| Felgrenen (SRS-L-GE-06) | OK | Ett försök mot ett mål som inte kan ändras gav varning i loggen och notis. Notisen stängd. |
+| `goodnight_verify` | OK | Körd på dagen; hoppade över zoner som inte var Släckt, inga fel. |
+
 | Test | Utfall | Kommentar |
 |---|---|---|
-| L1-L-GE-01 – 08 | | |
+| L1-L-GE-01 – 10 | | |
 | L1-L-LUX-01 – 03 | | |
 | L1-L-IN-01 – 12 | | |
-| L1-L-KO-01 – 03 | | |
+| L1-L-KO-01 – 04 | | |
 | L1-L-BA-01 – 05 | | |
 | L1-L-HA-01 – 03 | | |
 | L1-L-TR-01 – 05 | | |

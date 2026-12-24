@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| Version | 0.1 (utkast) |
-| Datum | 2026-11-28 |
-| Grundas på | [FRS.md](FRS.md) v0.1 |
+| Version | 0.2 (utkast) |
+| Datum | 2026-12-24 |
+| Grundas på | [FRS.md](FRS.md) v0.2 |
 | Verifieras av | [TEST_L0.md](TEST_L0.md) · [TEST_L1.md](TEST_L1.md) |
-| Konfiguration | branch `b11`, commit `412039d1` |
+| Konfiguration | branch `b12`, efter commit `b6439945` (ändringarna 2026-12-24) |
 
 ## 1. Syfte
 
@@ -37,8 +37,8 @@ Alla åtta områden följer samma mönster (se även [docs/LIGHTS_PACKAGES_STRAT
 
 - **Resolver**: lyssnar på indata och anropar `*_set_correct_mode`. Har automatikflaggan som villkor.
 - **`*_set_correct_mode`**: enda stället där önskat läge räknas fram (för Inne ligger beräkningen i `sensor.light_inside_desired_option`). Skriver till `input_select` bara när önskat läge är giltigt och skiljer sig från aktuellt, vilket förhindrar loopar.
-- **Lägesautomation**: lyssnar på `input_select` och kör scenskriptet för det nya läget. Körs både vid automatiska och manuella ändringar.
-- **Scenskript**: tänder och släcker lamporna. Varje lampsteg kontrollerar först att lampan inte är `unavailable`.
+- **Lägesautomation**: lyssnar på `input_select` och kör scenskriptet för det nya läget. Körs både vid automatiska och manuella ändringar. Läge `restart`, så att en ny ändring avbryter den pågående körningen och det senaste läget alltid vinner (SRS-L-GE-07).
+- **Scenskript**: tänder och släcker lamporna. Kök, fasad, trädgård, spabad, uterum, TV-ljus, Andreas rum och `inside_lights_off` går via `script.reliable_power_command`, som gör omförsök och kontrollerar lampornas faktiska läge (SRS-L-GE-06). Övriga scenskript (innebelysningens scener, badrum, hall) anropar lamporna direkt (AVV-L-14).
 
 ### 2.1 Filer
 
@@ -58,6 +58,7 @@ Alla åtta områden följer samma mönster (se även [docs/LIGHTS_PACKAGES_STRAT
 | [packages/sensors/ljusstyrka_thresholds.yaml](../../packages/sensors/ljusstyrka_thresholds.yaml) | Ljusgränser och flaggorna `kitchen_light_on`, `morning_light_on`, `daylight_on`, `awaylight_on` |
 | [packages/sensors/template_sensors/template_ljusstyrka.yaml](../../packages/sensors/template_sensors/template_ljusstyrka.yaml) | `sensor.ljusstyrka` (utegivare utan strålkastarpåverkan) |
 | [packages/lights/restore_all.yaml](../../packages/lights/restore_all.yaml) | `script.lights_set_correct_modes` |
+| [packages/scripts/lights/reliable.yaml](../../packages/scripts/lights/reliable.yaml) | `script.reliable_power_command` och `script.reliable_power_worker` (SRS-L-GE-06) |
 | [packages/lights/scenes.yaml](../../packages/lights/scenes.yaml) | Scenerna Standard och Jul (sätter `input_boolean.christmas_light`) |
 | [packages/lights/light_groups_standard.yaml](../../packages/lights/light_groups_standard.yaml), [light_groups_seasonal.yaml](../../packages/lights/light_groups_seasonal.yaml) | Ljusgrupper per scenario, rum och område |
 | [packages/lights/light_entities.yaml](../../packages/lights/light_entities.yaml) | Lampentiteter som definieras i YAML |
@@ -175,7 +176,7 @@ I läge Av sätter lägesautomationen tillbaka `light_kitchen` till Släckt om n
 
 | Nr | Villkor | Nivå |
 |---|---|---|
-| 1 | Zon 1 tom | Släckt |
+| 1 | Zon 1, 2 och 3 tomma | Släckt |
 | 2 | Sover | 25% |
 | 3 | Hemma eller Borta, `kitchen_light_on`, zon 2 eller 3 | 100% |
 | 4 | Hemma eller Borta, `morning_light_on`, aktuell nivå Släckt | 50% |
@@ -186,6 +187,8 @@ I läge Av sätter lägesautomationen tillbaka `light_kitchen` till Släckt om n
 | 100% | 90 % | 90 % | 100 % |
 | 50% | 50 % | 50 % | 80 % |
 | 25% | 10 % | 10 % | 25 % |
+
+Regel 1 räknar alla tre zonerna eftersom FP2 ofta rapporterar zon 2/3 ett par tiondels sekunder före zon 1. Med bara zon 1 släckte en zon 2/3-trigger under väntetiden ljuset direkt, och zon 1 tände det igen 0,1 s senare (AVV-L-12). `sensor.lights_debug_kitchen` räknar på samma sätt (attributet `presence_any`).
 
 ### SRS-L-KO-03 Resolver (FRS-L-KO-06)
 
@@ -198,6 +201,8 @@ I läge Av sätter lägesautomationen tillbaka `light_kitchen` till Släckt om n
 | Övriga (standardgren) | – | `kitchen_set_correct_mode` |
 
 `delay_30s` med nivå 50 % eller 100 % gör inget (AVV-L-02, rättad 2026-12-20).
+
+Lägesautomationen "Köksbelysning" har läge `restart` (SRS-L-GE-07).
 
 ## 6. Badrum
 
@@ -342,6 +347,30 @@ När hemstatus blir Sover: `remote.harmony_hub` av, 15 s paus, sedan stereo, TV 
 
 `ui-lights.yaml` laddas som `lovelace-lights`. Flikar: Översikt, Rum & Grupper, Automationer, Skript & Scener, Diagnostik & Varför.
 
+### SRS-L-GE-06 Tillförlitliga ljuskommandon (FRS-L-KV-02, FRS-L-KV-05)
+
+De flesta lampor går via DIRIGERA (`homekit_controller`). När bryggan tillfälligt tappar anslutningen ger anropet `AccessoryDisconnectedError`. Det är ett oväntat fel, så `continue_on_error` fångar det inte och hela skriptet avbryts.
+
+| Skript | Läge | Gör |
+|---|---|---|
+| `reliable_power_worker` | `parallel` | Gör ett anrop (`command`, `targets`, `payload`). Startas fristående med `script.turn_on`, så ett fel stoppar bara den körningen. |
+| `reliable_power_command` | `parallel` | Startar arbetaren, väntar upp till 8 s på att alla mål (ljusgrupper expanderas) har rätt läge och gör om vid behov, som standard 4 försök. Misslyckas det: varning i loggen (`custom.reliable_power_command`) och en notis ("Ljus svarade inte"). Kastar aldrig fel själv. |
+
+Fält: `command` (`light.turn_on/off`, `switch.turn_on/off`), `targets` (entitet eller lista), `data` (valfritt), `attempts` (valfritt).
+
+- Kontrollen gäller bara av/på. En ändrad ljusstyrka på en lampa som redan är tänd kontrolleras inte.
+- Mål som är `unavailable` eller `unknown` räknas inte (de kan inte styras ändå).
+- Anroparen väntar på `reliable_power_command`. Stoppas eller startas anroparen om avbryts också omförsöken, så en gammal släckning kan inte slåss med en ny tändning.
+- Skript med flera kommandon kör dem i ett `parallel`-block.
+
+### SRS-L-GE-07 Lägen för automationer och skript (FRS-L-KV-04)
+
+| Typ | Läge | Varför |
+|---|---|---|
+| Lägesautomationer (alla åtta områden) | `restart` | Med `single` slängdes en ändring som kom medan föregående körning pågick ("Already running"), och lamporna blev kvar i det gamla läget (AVV-L-12). |
+| Innebelysning resolver, Köksbelysning resolver | `restart` | Senaste indata ska avgöra. |
+| Scenskript som går via `reliable_power_command`, `inside_lights_off` | `restart` | Ett nytt anrop ersätter det pågående. `inside_lights_off` anropas både av lägesautomationen och av godnatt. |
+
 ## 10. Icke-funktionella krav
 
 | ID | Krav | FRS |
@@ -349,9 +378,10 @@ När hemstatus blir Sover: `remote.harmony_hub` av, 15 s paus, sedan stereo, TV 
 | SRS-L-NF-01 | Varje belysningsfil ska laddas från `packages.yaml`. | – |
 | SRS-L-NF-02 | Bara `*_set_correct_mode` (och för Inne den önskade sensorn) får räkna fram ett automatiskt läge. | FRS-L-ALL-03 |
 | SRS-L-NF-03 | `*_set_correct_mode` skriver bara när önskat läge är giltigt och skiljer sig från aktuellt. | FRS-L-KV-01 |
-| SRS-L-NF-04 | Varje lampsteg i scenskripten kontrollerar att lampan inte är `unavailable`. | FRS-L-KV-02 |
+| SRS-L-NF-04 | Scenskript med flera lampor går via `script.reliable_power_command`, så att en otillgänglig lampa eller en frånkopplad brygga inte stoppar resten. Undantag: AVV-L-14. | FRS-L-KV-02, FRS-L-KV-05 |
 | SRS-L-NF-05 | Luxvärden läses med `float(none)` och jämförs bara när de är tal. | FRS-L-ALL-08 |
 | SRS-L-NF-06 | Befintliga `id:` och entitets-ID ändras inte (se [docs/automations.md](../automations.md)). | – |
+| SRS-L-NF-07 | Lägesautomationer har läge `restart` (SRS-L-GE-07). | FRS-L-KV-04 |
 
 ## 11. Kända avvikelser
 
@@ -368,3 +398,6 @@ När hemstatus blir Sover: `remote.harmony_hub` av, 15 s paus, sedan stereo, TV 
 | AVV-L-09 | Ljusflaggorna styrs av två givare, och den som senast passerade en gräns avgör. När köket är mörkt men det är ljust ute (eller tvärtom) kan flaggan hamna i ett läge som bara den ena givaren stödjer. | FRS-L-LUX-02 | Bestäm vilken givare som har företräde, eller kräv att båda är överens för att släcka. |
 | AVV-L-10 | Automatikflaggorna har `initial: on`. En manuellt avstängd automatik slås på igen vid omstart. | FRS-L-ALL-02 | Beslut i FL-05. |
 | AVV-L-11 | Gränsernas tillåtna intervall gör det möjligt att sätta en tändgräns över släckgränsen (t.ex. `inside_daylight_on` upp till 200, `inside_daylight_off` ner till 150). | FRS-L-LUX-01 | Täcks av L0-test; justera intervallen. |
+| AVV-L-12 | **Rättad 2026-12-24** (regel 1 räknar zon 1–3, lägesautomationerna har `restart`; verifiera med L1-L-KO-04 och L1-L-GE-10). Köket visade 100 % fast lamporna var släckta. 2026-12-23 17:48:40: zon 3 blev på 0,09 s före zon 1, resolvern satte Släckt och sedan 100 %. "Köksbelysning" (`single`) höll på att släcka och slängde ändringen till 100 % ("Already running"). Lamporna förblev släckta tills läget ändrades manuellt 17 min senare. | FRS-L-KO-02, FRS-L-KV-04 | – |
+| AVV-L-13 | **Rättad 2026-12-24** (SRS-L-GE-06; verifiera med L1-L-GE-09). Godnatt 2026-12-23 23:39 lämnade vardagsrum, hall, Louises rum, kökets fönster och julbelysningen tända. DIRIGERA var tillfälligt frånkopplad, `inside_lights_off` avbröts i första steget, och godnatts andra anrop slängdes (`single`). | FRS-L-KV-02, FRS-L-KV-05 | – |
+| AVV-L-14 | Innebelysningens scenskript (Morgon, Dag, Kväll, Natt, Borta, Fönster, Arbete och julvarianterna) samt badrummets och hallens skript anropar lamporna direkt. Om DIRIGERA tappar anslutningen avbryts resten av scenen, och scenen kan bli halvtänd. På kvällen fångas det av `goodnight_verify` (närvaro SRS-N-HS-02). | FRS-L-KV-02, FRS-L-KV-05 | Låt scenskripten gå via `reliable_power_command`. |

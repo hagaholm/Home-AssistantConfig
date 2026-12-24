@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Version | 0.1 (utkast) |
-| Datum | 2026-11-30 |
+| Version | 0.2 (utkast) |
+| Datum | 2026-12-24 |
 | Relaterade dokument | [SRS.md](SRS.md) · [TEST_L0.md](TEST_L0.md) · [TEST_L1.md](TEST_L1.md) |
 
 ## 1. Omfattning
@@ -23,6 +23,7 @@ Hemstatus (`input_select.home_status`: Borta, Hemma, Sover) är den viktigaste i
 | FRS-N-HS-03 | När hemstatus är Sover och någon rör sig i köket mellan 05:00 och 21:00 ska den bli Hemma, om någon telefon är hemma. | M |
 | FRS-N-HS-04 | Godnatt-skripten ska sätta hemstatus till **Sover** och släcka inne, kök, trädgård, spabad och uterum samt sätta fasaden i nattläge, direkt eller efter 10 minuter. | M |
 | FRS-N-HS-05 | Godnatt ska kunna startas från dashboarden och via röstassistent. | B |
+| FRS-N-HS-09 | Godnatt ska kontrollera att det som ska vara släckt faktiskt blev släckt, och släcka igen om en lampa inte svarade första gången. | M |
 | FRS-N-HS-06 | När hemstatus blir Borta ska Harmony (TV och ljud) stängas av. | B |
 | FRS-N-HS-07 | Hemstatus ska behållas vid omstart. | M |
 | FRS-N-HS-08 | Hemstatus får bara ändras av närvarologiken och av godnatt. Andra delsystem ska läsa den, inte skriva den. | M |

@@ -4,8 +4,8 @@
 
 | | |
 |---|---|
-| Version | 0.1 (utkast) |
-| Datum | 2026-11-28 |
+| Version | 0.2 (utkast) |
+| Datum | 2026-12-24 |
 | Status | Under granskning |
 | Relaterade dokument | [SRS.md](SRS.md) · [TEST_L0.md](TEST_L0.md) · [TEST_L1.md](TEST_L1.md) |
 
@@ -102,7 +102,7 @@ Prioritet: **M** = måste, **B** = bör, **K** = kan.
 | ID | Krav | Prio |
 |---|---|---|
 | FRS-L-KO-01 | Köket ska ha tre användarlägen: **Automatisk**, **På** (100 %) och **Av**. På och Av stänger av automatiken; Automatisk slår på den igen. | M |
-| FRS-L-KO-02 | Med automatik: släckt när ingen är i köket. | M |
+| FRS-L-KO-02 | Med automatik: släckt när ingen är i köket. Närvaro vid bänken eller diskbänken räknas som närvaro i köket, även om givaren för hela köket ännu inte har rapporterat. | M |
 | FRS-L-KO-03 | Sover och någon är i köket: 25 %. | M |
 | FRS-L-KO-04 | Hemma eller Borta, någon vid bänken eller diskbänken och mörkt nog för köksljus: 100 %. | M |
 | FRS-L-KO-05 | Hemma eller Borta, någon i köket, mörkt nog för morgonljus och lamporna släckta: 50 %. | B |
@@ -166,8 +166,10 @@ Prioritet: **M** = måste, **B** = bör, **K** = kan.
 | ID | Krav |
 |---|---|
 | FRS-L-KV-01 | Automatik och manuella val får inte hamna i en loop där läget växlar fram och tillbaka. |
-| FRS-L-KV-02 | En lampa som är otillgänglig ska inte stoppa resten av scenen. |
+| FRS-L-KV-02 | En lampa som är otillgänglig, eller en lampbrygga som tillfälligt tappar anslutningen, ska inte stoppa resten av scenen. |
 | FRS-L-KV-03 | En ändring ska kunna verifieras med [TEST_L0.md](TEST_L0.md) innan den tas i drift och med [TEST_L1.md](TEST_L1.md) i drift. |
+| FRS-L-KV-04 | När läget ändras flera gånger i snabb följd ska lamporna hamna i det senast valda läget. Valt läge och lampornas faktiska läge får inte glida isär. |
+| FRS-L-KV-05 | När en lampa inte svarar på grund av ett tillfälligt fel ska kommandot försökas igen. Lyckas det inte ska det synas för hushållet. |
 
 ## 7. Öppna frågor
 

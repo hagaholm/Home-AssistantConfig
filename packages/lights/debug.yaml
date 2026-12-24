@@ -366,10 +366,11 @@ template:
           {% set presence_all = is_state('binary_sensor.presence_sensor_fp2_9a29_presence_sensor_1', 'on') %}
           {% set presence_zone_2 = is_state('binary_sensor.presence_sensor_fp2_9a29_presence_sensor_2', 'on') %}
           {% set presence_zone_3 = is_state('binary_sensor.presence_sensor_fp2_9a29_presence_sensor_3', 'on') %}
+          {% set presence_any = presence_all or presence_zone_2 or presence_zone_3 %}
           {% set kitchen_light_on = is_state('input_boolean.kitchen_light_on', 'on') %}
           {% set morning_light_on = is_state('input_boolean.morning_light_on', 'on') %}
           {% set current_option = states('input_select.light_kitchen') | trim %}
-          {% if not presence_all %}
+          {% if not presence_any %}
             Släckt
           {% elif home_status == 'Sover' %}
             25%
@@ -393,6 +394,7 @@ template:
           presence_all: "{{ is_state('binary_sensor.presence_sensor_fp2_9a29_presence_sensor_1', 'on') }}"
           presence_zone_2: "{{ is_state('binary_sensor.presence_sensor_fp2_9a29_presence_sensor_2', 'on') }}"
           presence_zone_3: "{{ is_state('binary_sensor.presence_sensor_fp2_9a29_presence_sensor_3', 'on') }}"
+          presence_any: "{{ is_state('binary_sensor.presence_sensor_fp2_9a29_presence_sensor_1', 'on') or is_state('binary_sensor.presence_sensor_fp2_9a29_presence_sensor_2', 'on') or is_state('binary_sensor.presence_sensor_fp2_9a29_presence_sensor_3', 'on') }}"
           kitchen_light_on: "{{ is_state('input_boolean.kitchen_light_on', 'on') }}"
           morning_light_on: "{{ is_state('input_boolean.morning_light_on', 'on') }}"
           reason: >-
@@ -400,11 +402,12 @@ template:
             {% set presence_all = is_state('binary_sensor.presence_sensor_fp2_9a29_presence_sensor_1', 'on') %}
             {% set presence_zone_2 = is_state('binary_sensor.presence_sensor_fp2_9a29_presence_sensor_2', 'on') %}
             {% set presence_zone_3 = is_state('binary_sensor.presence_sensor_fp2_9a29_presence_sensor_3', 'on') %}
+            {% set presence_any = presence_all or presence_zone_2 or presence_zone_3 %}
             {% set kitchen_light_on = is_state('input_boolean.kitchen_light_on', 'on') %}
             {% set morning_light_on = is_state('input_boolean.morning_light_on', 'on') %}
             {% set current_option = states('input_select.light_kitchen') | trim %}
-            {% if not presence_all %}
-              Ingen närvaro (sensor_1=off) => Släckt
+            {% if not presence_any %}
+              Ingen närvaro i någon zon => Släckt
             {% elif home_status == 'Sover' %}
               Sover => 25%
             {% elif home_status in ['Hemma', 'Borta'] and kitchen_light_on and (presence_zone_2 or presence_zone_3) %}
@@ -420,18 +423,19 @@ template:
             {% set presence_all = is_state('binary_sensor.presence_sensor_fp2_9a29_presence_sensor_1', 'on') %}
             {% set presence_zone_2 = is_state('binary_sensor.presence_sensor_fp2_9a29_presence_sensor_2', 'on') %}
             {% set presence_zone_3 = is_state('binary_sensor.presence_sensor_fp2_9a29_presence_sensor_3', 'on') %}
+            {% set presence_any = presence_all or presence_zone_2 or presence_zone_3 %}
             {% set kitchen_light_on = is_state('input_boolean.kitchen_light_on', 'on') %}
             {% set morning_light_on = is_state('input_boolean.morning_light_on', 'on') %}
             {% set current_option = states('input_select.light_kitchen') | trim %}
 
             {% set lines = [
-              'Släckt: ' ~ ('VALD' if desired == 'Släckt' else 'Tvingas bara vid ingen närvaro (sensor_1=off)'),
-              '25%: ' ~ ('VALD' if desired == '25%' else ('Kräver Sover + närvaro' ~ ('' if (home_status == 'Sover' and presence_all) else ' (false)'))),
-              '50%: ' ~ ('VALD' if desired == '50%' else ('Kräver morning_light_on + current=Släckt + närvaro (och ej 100%-regel)' ~ ('' if (presence_all and home_status in ['Hemma','Borta'] and morning_light_on and current_option == 'Släckt' and not (kitchen_light_on and (presence_zone_2 or presence_zone_3))) else ' (false)'))),
-              '100%: ' ~ ('VALD' if desired == '100%' else ('Kräver kitchen_light_on + Z2/Z3 närvaro' ~ ('' if (presence_all and home_status in ['Hemma','Borta'] and kitchen_light_on and (presence_zone_2 or presence_zone_3)) else ' (false)'))),
+              'Släckt: ' ~ ('VALD' if desired == 'Släckt' else 'Tvingas bara när ingen zon har närvaro'),
+              '25%: ' ~ ('VALD' if desired == '25%' else ('Kräver Sover + närvaro' ~ ('' if (home_status == 'Sover' and presence_any) else ' (false)'))),
+              '50%: ' ~ ('VALD' if desired == '50%' else ('Kräver morning_light_on + current=Släckt + närvaro (och ej 100%-regel)' ~ ('' if (presence_any and home_status in ['Hemma','Borta'] and morning_light_on and current_option == 'Släckt' and not (kitchen_light_on and (presence_zone_2 or presence_zone_3))) else ' (false)'))),
+              '100%: ' ~ ('VALD' if desired == '100%' else ('Kräver kitchen_light_on + Z2/Z3 närvaro' ~ ('' if (presence_any and home_status in ['Hemma','Borta'] and kitchen_light_on and (presence_zone_2 or presence_zone_3)) else ' (false)'))),
             ] %}
 
-            {% if desired == states('input_select.light_kitchen') | trim and presence_all and home_status != 'Sover' and not (kitchen_light_on and (presence_zone_2 or presence_zone_3)) and not morning_light_on %}
+            {% if desired == states('input_select.light_kitchen') | trim and presence_any and home_status != 'Sover' and not (kitchen_light_on and (presence_zone_2 or presence_zone_3)) and not morning_light_on %}
               {% set lines = lines + ['OBS: Ingen regel tvingade ändring => behåller nuvarande (' ~ desired ~ ')'] %}
             {% endif %}
 

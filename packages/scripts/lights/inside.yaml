@@ -527,13 +527,18 @@ script:
 
   inside_lights_off:
     alias: Innebelysning off
+    # restart: anropas både av automationen Innebelysning och av godnatt-
+    # scriptens failsafe. Med single slängdes det andra anropet
+    # ("Already running") och om det första avbröts släcktes inget.
+    mode: restart
     sequence:
-# IKEA
-      - service: light.turn_off
-        entity_id: light.scenario_inne_dag
-
-      - service: light.turn_off
-        entity_id: light.scenario_inne_dag_jul
+      # Via reliable_power_command: om DIRIGERA tillfälligt är frånkopplad
+      # avbröts tidigare hela scriptet och julgruppen släcktes aldrig
+      # (Godnatt 2026-12-23 23:39). Nu görs omförsök tills allt är släckt.
+      - action: script.reliable_power_command
+        data:
+          command: light.turn_off
+          targets: [light.scenario_inne_dag, light.scenario_inne_dag_jul]
 
 #######################################################
 #                                                     #
@@ -1202,141 +1207,55 @@ script:
     alias: Tv lampor max
     mode: restart
     sequence:
-      - condition: template
-        value_template: "{{ states('light.vardagsrum_skank') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.vardagsrum_skank
-          brightness_pct: 100
-          transition: 2
-
-      - condition: template
-        value_template: "{{ states('light.vardagsrum_vagn') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.vardagsrum_vagn
-          brightness_pct: 100
-          transition: 2
-
-      - condition: template
-        value_template: "{{ states('light.vardagsrum_fonster') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.vardagsrum_fonster
-          brightness_pct: 100
-          transition: 2
-
-      - condition: template
-        value_template: "{{ states('light.hall_byra') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.hall_byra
-          brightness_pct: 100
-          transition: 2
+      - parallel:
+          - action: script.reliable_power_command
+            data:
+              command: light.turn_on
+              targets: [light.vardagsrum_skank, light.vardagsrum_vagn, light.vardagsrum_fonster, light.hall_byra]
+              data: {brightness_pct: 100, transition: 2}
 
   tv_light_normal:
     alias: Tv lampor normal
     mode: restart
     sequence:
-      - condition: template
-        value_template: "{{ states('light.vardagsrum_skank') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.vardagsrum_skank
-          brightness_pct: 50
-          transition: 2
-
-      - condition: template
-        value_template: "{{ states('light.vardagsrum_vagn') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.vardagsrum_vagn
-          brightness_pct: 50
-          transition: 2
-
-      - condition: template
-        value_template: "{{ states('light.vardagsrum_fonster') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.vardagsrum_fonster
-          brightness_pct: 50
-          transition: 2
-
-      - condition: template
-        value_template: "{{ states('light.hall_byra') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.hall_byra
-          brightness_pct: 40
-          transition: 2
+      - parallel:
+          - action: script.reliable_power_command
+            data:
+              command: light.turn_on
+              targets: [light.vardagsrum_skank, light.vardagsrum_vagn, light.vardagsrum_fonster]
+              data: {brightness_pct: 50, transition: 2}
+          - action: script.reliable_power_command
+            data:
+              command: light.turn_on
+              targets: light.hall_byra
+              data: {brightness_pct: 40, transition: 2}
 
   tv_light_look_at_tv:
     alias: Tv lampor se på tv
     mode: restart
     sequence:
-      - condition: template
-        value_template: "{{ states('light.vardagsrum_skank') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.vardagsrum_skank
-          brightness_pct: 30
-          transition: 2
-
-      - condition: template
-        value_template: "{{ states('light.vardagsrum_vagn') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.vardagsrum_vagn
-          brightness_pct: 30
-          transition: 2
-
-      - condition: template
-        value_template: "{{ states('light.vardagsrum_fonster') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.vardagsrum_fonster
-          brightness_pct: 30
-          transition: 2
-
-      - condition: template
-        value_template: "{{ states('light.hall_byra') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.hall_byra
-          brightness_pct: 25
-          transition: 2
+      - parallel:
+          - action: script.reliable_power_command
+            data:
+              command: light.turn_on
+              targets: [light.vardagsrum_skank, light.vardagsrum_vagn, light.vardagsrum_fonster]
+              data: {brightness_pct: 30, transition: 2}
+          - action: script.reliable_power_command
+            data:
+              command: light.turn_on
+              targets: light.hall_byra
+              data: {brightness_pct: 25, transition: 2}
 
   tv_light_off:
     alias: Tv lampor off
     mode: restart
     sequence:
-      - condition: template
-        value_template: "{{ states('light.vardagsrum_skank') != 'unavailable' }}"
-      - service: light.turn_off
-        data:
-          entity_id: light.vardagsrum_skank
-          transition: 2
-
-      - condition: template
-        value_template: "{{ states('light.vardagsrum_vagn') != 'unavailable' }}"
-      - service: light.turn_off
-        data:
-          entity_id: light.vardagsrum_vagn
-          transition: 2
-
-      - condition: template
-        value_template: "{{ states('light.vardagsrum_fonster') != 'unavailable' }}"
-      - service: light.turn_off
-        data:
-          entity_id: light.vardagsrum_fonster
-          transition: 2
-
-      - condition: template
-        value_template: "{{ states('light.hall_byra') != 'unavailable' }}"
-      - service: light.turn_off
-        data:
-          entity_id: light.hall_byra
-          transition: 2
+      - parallel:
+          - action: script.reliable_power_command
+            data:
+              command: light.turn_off
+              targets: [light.vardagsrum_skank, light.vardagsrum_vagn, light.vardagsrum_fonster, light.hall_byra]
+              data: {transition: 2}
 
 #######################################################
 #                                                     #
@@ -1374,17 +1293,16 @@ script:
     alias: Släck i Andreas rum
     mode: restart
     sequence:
-      - condition: template
-        value_template: "{{ states('light.rum_andreas') != 'unavailable' }}"
-      - service: light.turn_off
-        data:
-          entity_id: light.rum_andreas
-          transition: 2
-
-      - condition: template
-        value_template: "{{ states('light.andreas_rum_julstjarna') != 'unavailable' }}"
-      - service: light.turn_off
-        entity_id: light.andreas_rum_julstjarna
+      - parallel:
+          - action: script.reliable_power_command
+            data:
+              command: light.turn_off
+              targets: light.rum_andreas
+              data: {transition: 2}
+          - action: script.reliable_power_command
+            data:
+              command: light.turn_off
+              targets: light.andreas_rum_julstjarna
 
   louise_room_off:
     alias: Släck i Louise rum

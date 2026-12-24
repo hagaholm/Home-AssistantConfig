@@ -201,7 +201,9 @@ automation:
 
   - alias: Uterumsbelysning (input_select)
     id: '4204784871343'
-    mode: single
+    # restart: snabba ändringar av select:en får inte tappas (mode single
+    # slängde dem med "Already running"); senaste värdet ska alltid vinna.
+    mode: restart
     trigger:
       - platform: state
         entity_id: input_select.light_uterum

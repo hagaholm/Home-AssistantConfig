@@ -4,8 +4,8 @@
 
 | | |
 |---|---|
-| Version | 0.1 (utkast) |
-| Datum | 2026-11-28 |
+| Version | 0.2 (utkast) |
+| Datum | 2026-12-24 |
 | Verifierar | [SRS.md](SRS.md) (och via SRS [FRS.md](FRS.md)) |
 | Nästa nivå | [TEST_L1.md](TEST_L1.md) |
 
@@ -201,8 +201,31 @@ Hälsa: {{ states('sensor.diagnostics_lights_health') }} – {{ state_attr('sens
 | | |
 |---|---|
 | Verifierar | SRS 4–9 |
-| Steg | Gå igenom ändrade filer mot beslutstabellerna, nivåerna och utlösarna i SRS. Kontrollera särskilt att nya scenskript har `unavailable`-kontroll per lampa och att nya val i en resolver också finns i debugsensorn. |
+| Steg | Gå igenom ändrade filer mot beslutstabellerna, nivåerna och utlösarna i SRS. Kontrollera särskilt att nya scenskript med flera lampor går via `script.reliable_power_command`, att nya lägesautomationer har läge `restart` och att nya eller ändrade regler i en resolver också finns i debugsensorn. |
 | Förväntat | Konfigurationen stämmer med SRS, eller SRS är uppdaterad i samma ändring. |
+
+### L0-L-11 Lägen för automationer och skript
+
+| | |
+|---|---|
+| Verifierar | SRS-L-GE-06, SRS-L-GE-07, SRS-L-NF-07 |
+| Steg | Klistra in mallen. Kontrollera dessutom i repot att inga skript med flera lampor har kvar `condition: template` med `unavailable` (AVV-L-14 undantagen): `py -I -c "import yaml,glob;[print(f,k) for f in glob.glob('packages/scripts/lights/*.yaml') for k,s in (yaml.safe_load(open(f,encoding='utf-8')).get('script') or {}).items() if sum('unavailable' in str(x.get('value_template','')) for x in s.get('sequence') or [] if isinstance(x,dict))>=2]"` |
+| Förväntat | Mallen visar bara `OK`. Python-raden skriver inget. |
+
+```jinja
+{% set restart = [
+  'automation.innebelysning','automation.innebelysning_resolver','automation.koksbelysning',
+  'automation.koksbelysning_resolver','automation.badrumsbelysning','automation.hall_takbelysning_input_select',
+  'automation.tand_tradgardsbelysning','automation.tand_uterumsbelysning','automation.utebelysning_changed',
+  'automation.facade_light_changed','script.inside_lights_off','script.kitchen_light_100',
+  'script.kitchen_light_50','script.kitchen_light_25','script.kitchen_light_off','script.goodnight_verify'] %}
+{% for e in restart %}
+{{ 'OK ' if state_attr(e, 'mode') == 'restart' else 'FEL' }} {{ e }}: {{ state_attr(e, 'mode') }}
+{%- endfor %}
+{% for e in ['script.reliable_power_command', 'script.reliable_power_worker'] %}
+{{ 'OK ' if state_attr(e, 'mode') == 'parallel' else 'FEL' }} {{ e }}: {{ state_attr(e, 'mode') }}
+{%- endfor %}
+```
 
 ## 4. Spårbarhet
 
@@ -217,6 +240,7 @@ Hälsa: {{ states('sensor.diagnostics_lights_health') }} – {{ state_attr('sens
 | SRS-L-GE-03 | L0-L-09 |
 | SRS-L-GE-05 | L0-L-06 |
 | SRS 4–9 | L0-L-10 |
+| SRS-L-GE-06, SRS-L-GE-07, SRS-L-NF-07 | L0-L-11 |
 
 ## 5. Testprotokoll
 
@@ -229,6 +253,19 @@ Bara testerna som går att köra från repot.
 | L0-L-02 | OK | Alla belysningsfiler laddas. |
 | L0-L-03 | OK | 0 dubbla ID:n. Saknade referenser med belysningsnamn (t.ex. `script.evening_lights_on`, `input_select.inside_lights`) finns bara i `.ha_mcp/backups/`. |
 | L0-L-10 | Känd avvikelse | Granskningen gav AVV-L-01 – AVV-L-11 i SRS. |
+
+### Körning 2026-12-24 (branch `b12`, efter commit `b6439945`, ocommittade ändringar)
+
+Efter rättningen av AVV-L-12 och AVV-L-13. Bara testerna nedan kördes.
+
+| Test | Utfall | Kommentar |
+|---|---|---|
+| L0-L-01 | OK | Alla ändrade filer går att läsa som YAML (PyYAML). Konfigurationskontrollen i HA godkände ändringarna (`homeassistant.reload_all` kontrollerar först). `validate_yaml.ps1` kördes inte. |
+| L0-L-02 | OK | Även `packages/scripts/lights/reliable.yaml` och `packages/scripts/godnatt.yaml` laddas. |
+| L0-L-03 | OK | Inga saknade referenser i belysnings- eller godnattfilerna. Audit-skriptet visar 5 dubbla ID:n, alla i `packages/frigate/frigate_health.yaml` (utanför belysningen). |
+| L0-L-09 | OK | Alla åtta områden `OK`, hälsa `OK`. |
+| L0-L-10 | OK | Debugsensorn för köket uppdaterad med samma regel som `kitchen_set_correct_mode` (`presence_any`). Kvarstående avvikelse AVV-L-14. |
+| L0-L-11 | OK | Alla 16 med `restart` och båda omförsöksskripten med `parallel`. Inga skript med flera lampor har kvar `unavailable`-villkor. |
 
 ### Mall
 
@@ -244,5 +281,6 @@ Bara testerna som går att köra från repot.
 | L0-L-08 | | |
 | L0-L-09 | | |
 | L0-L-10 | | |
+| L0-L-11 | | |
 
 Branch/commit: ______ Datum: ______ Utförd av: ______

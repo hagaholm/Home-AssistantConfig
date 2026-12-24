@@ -35,6 +35,51 @@
 
 script:
 
+  goodnight_verify:
+    alias: Godnatt, kontrollera att allt är släckt
+    description: >-
+      Körs fristående i slutet av godnatt-scripten. Väntar tills
+      tillståndsmaskinerna hunnit köra och släcker sedan, med omförsök, det
+      som fortfarande är tänt i zoner vars select står på Släckt. Bakgrund:
+      Godnatt 2026-12-23 23:39 lämnade stora delar av huset tänt när
+      DIRIGERA tillfälligt var frånkopplad.
+    mode: restart
+    sequence:
+      - delay:
+          seconds: 15
+      - parallel:
+          - if:
+              - condition: state
+                entity_id: input_select.light_inside
+                state: Släckt
+            then:
+              - service: script.reliable_power_command
+                data:
+                  command: light.turn_off
+                  targets: [light.scenario_inne_dag, light.scenario_inne_dag_jul]
+          - if:
+              - condition: state
+                entity_id: input_select.light_kitchen
+                state: Släckt
+            then:
+              - service: script.reliable_power_command
+                data:
+                  command: light.turn_off
+                  targets: [light.kok_underskap_bank, light.kok_underskap_diskbank, light.kok_vitrinskap]
+                  data: {transition: 2}
+          - if:
+              - condition: state
+                entity_id: input_select.light_garden
+                state: Släckt
+            then:
+              - service: script.tradgards_belysning_off
+          - if:
+              - condition: state
+                entity_id: input_select.light_outside
+                state: Släckt
+            then:
+              - service: script.outside_light_off
+
   button_goodnight:
     alias: Godnatt
     mode: restart
@@ -72,11 +117,20 @@ script:
           option: Natt
 
       # Failsafe: slå av/lås scen även om input_select inte ändras
-      - service: script.inside_lights_off
-      - service: script.kitchen_light_off
-      - service: script.tradgards_belysning_off
-      - service: script.outside_light_off
-      - service: script.fasadbelysning_night
+      # Parallellt: varje steg gör omförsök (reliable_power_command) och
+      # ska inte behöva vänta på de andra.
+      - parallel:
+          - service: script.inside_lights_off
+          - service: script.kitchen_light_off
+          - service: script.tradgards_belysning_off
+          - service: script.outside_light_off
+          - service: script.fasadbelysning_night
+      # Kontroll efter en stund: om något ändå är tänt (t.ex. DIRIGERA
+      # frånkopplad, se goodnight_verify) släcks det igen. Fristående så
+      # att godnatt inte blockeras.
+      - service: script.turn_on
+        target:
+          entity_id: script.goodnight_verify
 
   goodnight_10_min:
     alias: Godnatt, släcker allt om 10 minuter
@@ -110,11 +164,20 @@ script:
           option: Natt
 
       # Failsafe: slå av/lås scen även om input_select inte ändras
-      - service: script.inside_lights_off
-      - service: script.kitchen_light_off
-      - service: script.tradgards_belysning_off
-      - service: script.outside_light_off
-      - service: script.fasadbelysning_night
+      # Parallellt: varje steg gör omförsök (reliable_power_command) och
+      # ska inte behöva vänta på de andra.
+      - parallel:
+          - service: script.inside_lights_off
+          - service: script.kitchen_light_off
+          - service: script.tradgards_belysning_off
+          - service: script.outside_light_off
+          - service: script.fasadbelysning_night
+      # Kontroll efter en stund: om något ändå är tänt (t.ex. DIRIGERA
+      # frånkopplad, se goodnight_verify) släcks det igen. Fristående så
+      # att godnatt inte blockeras.
+      - service: script.turn_on
+        target:
+          entity_id: script.goodnight_verify
 
   goodnight_all:
     alias: Godnatt, stänger av allt
@@ -147,11 +210,20 @@ script:
           option: Natt
 
       # Failsafe: slå av/lås scen även om input_select inte ändras
-      - service: script.inside_lights_off
-      - service: script.kitchen_light_off
-      - service: script.tradgards_belysning_off
-      - service: script.outside_light_off
-      - service: script.fasadbelysning_night
+      # Parallellt: varje steg gör omförsök (reliable_power_command) och
+      # ska inte behöva vänta på de andra.
+      - parallel:
+          - service: script.inside_lights_off
+          - service: script.kitchen_light_off
+          - service: script.tradgards_belysning_off
+          - service: script.outside_light_off
+          - service: script.fasadbelysning_night
+      # Kontroll efter en stund: om något ändå är tänt (t.ex. DIRIGERA
+      # frånkopplad, se goodnight_verify) släcks det igen. Fristående så
+      # att godnatt inte blockeras.
+      - service: script.turn_on
+        target:
+          entity_id: script.goodnight_verify
 
   goodnight_all_10_min:
     alias: Godnatt, stänger av allt om 10 minuter
@@ -185,11 +257,20 @@ script:
           option: Natt
 
       # Failsafe: slå av/lås scen även om input_select inte ändras
-      - service: script.inside_lights_off
-      - service: script.kitchen_light_off
-      - service: script.tradgards_belysning_off
-      - service: script.outside_light_off
-      - service: script.fasadbelysning_night
+      # Parallellt: varje steg gör omförsök (reliable_power_command) och
+      # ska inte behöva vänta på de andra.
+      - parallel:
+          - service: script.inside_lights_off
+          - service: script.kitchen_light_off
+          - service: script.tradgards_belysning_off
+          - service: script.outside_light_off
+          - service: script.fasadbelysning_night
+      # Kontroll efter en stund: om något ändå är tänt (t.ex. DIRIGERA
+      # frånkopplad, se goodnight_verify) släcks det igen. Fristående så
+      # att godnatt inte blockeras.
+      - service: script.turn_on
+        target:
+          entity_id: script.goodnight_verify
 
   goodnight_all_tv_10_min:
     alias: Godnatt, stänger av allt (tv om 10 minuter)
@@ -221,11 +302,20 @@ script:
           option: Natt
 
       # Failsafe: slå av/lås scen även om input_select inte ändras
-      - service: script.inside_lights_off
-      - service: script.kitchen_light_off
-      - service: script.tradgards_belysning_off
-      - service: script.outside_light_off
-      - service: script.fasadbelysning_night
+      # Parallellt: varje steg gör omförsök (reliable_power_command) och
+      # ska inte behöva vänta på de andra.
+      - parallel:
+          - service: script.inside_lights_off
+          - service: script.kitchen_light_off
+          - service: script.tradgards_belysning_off
+          - service: script.outside_light_off
+          - service: script.fasadbelysning_night
+      # Kontroll efter en stund: om något ändå är tänt (t.ex. DIRIGERA
+      # frånkopplad, se goodnight_verify) släcks det igen. Fristående så
+      # att godnatt inte blockeras.
+      - service: script.turn_on
+        target:
+          entity_id: script.goodnight_verify
       - delay: '00:10:00'
       - service: remote.turn_off
         entity_id: remote.harmony_hub

@@ -124,6 +124,7 @@ Most files under `packages/lights/` follow a consistent pattern:
 - **Helper**: an `input_select.*` is the source of truth (manual override allowed).
 - **Resolver**: an automation triggers on relevant state changes and calls a `script.*_set_correct_mode` script.
 - **Decision**: `*_set_correct_mode` is the only place that decides and updates the `input_select`.
-- **State machine**: a separate automation listens to the `input_select` and runs the matching “effect” script.
+- **State machine**: a separate automation listens to the `input_select` and runs the matching “effect” script. It runs in `mode: restart`, so the latest option always wins.
+- **Reliable commands**: effect scripts that switch several lamps use `script.reliable_power_command` (in `packages/scripts/lights/reliable.yaml`), which isolates errors, checks the result and retries.
 
 For UI “restore now”, `packages/lights/restore_all.yaml` provides `script.lights_set_correct_modes` which calls all `*_set_correct_mode` scripts.

@@ -81,124 +81,62 @@ script:
     alias: Fasadbelysning släckt
     mode: restart
     sequence:
-      - condition: template
-        value_template: "{{ states('light.friggebod_fasad') != 'unavailable' }}"
-      - service: light.turn_off
-        data:
-          entity_id: light.friggebod_fasad
-          transition: 1
-      - condition: template
-        value_template: "{{ states('light.forrad_fasad') != 'unavailable' }}"
-      - service: light.turn_off
-        data:
-          entity_id: light.forrad_fasad
-          transition: 1
-      - condition: template
-        value_template: "{{ states('light.tvattstugan_fasad') != 'unavailable' }}"
-      - service: light.turn_off
-        data:
-          entity_id: light.tvattstugan_fasad
-          transition: 1
-      - condition: template
-        value_template: "{{ states('light.huvudentre2') != 'unavailable' }}"
-      - service: light.turn_off
-        data:
-          entity_id: light.huvudentre2
-          transition: 1
+      - parallel:
+          - action: script.reliable_power_command
+            data:
+              command: light.turn_off
+              targets: [light.friggebod_fasad, light.forrad_fasad, light.tvattstugan_fasad, light.huvudentre2]
+              data: {transition: 1}
 
   fasadbelysning_on:
     alias: Fasadbelysning tänd
     mode: restart
     sequence:
-      - condition: template
-        value_template: "{{ states('light.friggebod_fasad') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.friggebod_fasad
-          brightness_pct: 60
-          transition: 1
-      - condition: template
-        value_template: "{{ states('light.forrad_fasad') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.forrad_fasad
-          brightness_pct: 60
-          transition: 1
-      - condition: template
-        value_template: "{{ states('light.tvattstugan_fasad') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.tvattstugan_fasad
-          brightness_pct: 80
-          transition: 1
-      - condition: template
-        value_template: "{{ states('light.huvudentre2') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.huvudentre2
-          brightness_pct: 100
-          transition: 1
+      - parallel:
+          - action: script.reliable_power_command
+            data:
+              command: light.turn_on
+              targets: [light.friggebod_fasad, light.forrad_fasad]
+              data: {brightness_pct: 60, transition: 1}
+          - action: script.reliable_power_command
+            data:
+              command: light.turn_on
+              targets: light.tvattstugan_fasad
+              data: {brightness_pct: 80, transition: 1}
+          - action: script.reliable_power_command
+            data:
+              command: light.turn_on
+              targets: light.huvudentre2
+              data: {brightness_pct: 100, transition: 1}
 
   fasadbelysning_night:
     alias: Fasadbelysning natt
     mode: restart
     sequence:
-      - condition: template
-        value_template: "{{ states('light.friggebod_fasad') != 'unavailable' }}"
-      - service: light.turn_off
-        data:
-          entity_id: light.friggebod_fasad
-          transition: 1
-      - condition: template
-        value_template: "{{ states('light.forrad_fasad') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.forrad_fasad
-          brightness_pct: 45
-          transition: 1
-      - condition: template
-        value_template: "{{ states('light.tvattstugan_fasad') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.tvattstugan_fasad
-          brightness_pct: 65
-          transition: 1
-      - condition: template
-        value_template: "{{ states('light.huvudentre2') != 'unavailable' }}"
-      - service: light.turn_off
-        data:
-          entity_id: light.huvudentre2
-          transition: 1
+      - parallel:
+          - action: script.reliable_power_command
+            data:
+              command: light.turn_off
+              targets: [light.friggebod_fasad, light.huvudentre2]
+              data: {transition: 1}
+          - action: script.reliable_power_command
+            data:
+              command: light.turn_on
+              targets: light.forrad_fasad
+              data: {brightness_pct: 45, transition: 1}
+          - action: script.reliable_power_command
+            data:
+              command: light.turn_on
+              targets: light.tvattstugan_fasad
+              data: {brightness_pct: 65, transition: 1}
 
   fasadbelysning_max:
     alias: Fasadbelysning max
     mode: restart
     sequence:
-      - condition: template
-        value_template: "{{ states('light.friggebod_fasad') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.friggebod_fasad
-          brightness_pct: 100
-          transition: 1
-      - condition: template
-        value_template: "{{ states('light.forrad_fasad') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.forrad_fasad
-          brightness_pct: 100
-          transition: 1
-      - condition: template
-        value_template: "{{ states('light.tvattstugan_fasad') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.tvattstugan_fasad
-          brightness_pct: 100
-          transition: 1
-      - condition: template
-        value_template: "{{ states('light.huvudentre2') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.huvudentre2
-          brightness_pct: 100
-          transition: 1
+      - parallel:
+          - action: script.reliable_power_command
+            data:
+              command: light.turn_on
+              targets: [light.friggebod_fasad, light.forrad_fasad, light.tvattstugan_fasad, light.huvudentre2]
+              data: {brightness_pct: 100, transition: 1}

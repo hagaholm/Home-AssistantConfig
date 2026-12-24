@@ -115,18 +115,12 @@ script:
     alias: Uterums belysning on
     mode: restart
     sequence:
-      - condition: template
-        value_template: "{{ states('light.uterum_led') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.uterum_led
-          transition: 1
-      - condition: template
-        value_template: "{{ states('light.uterum_fotogenlampa') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.uterum_fotogenlampa
-          transition: 1
+      - parallel:
+          - action: script.reliable_power_command
+            data:
+              command: light.turn_on
+              targets: [light.uterum_led, light.uterum_fotogenlampa]
+              data: {transition: 1}
 
   #############################
   ### Uterums belysning off ###
@@ -135,18 +129,12 @@ script:
     alias: Uterums belysning off
     mode: restart
     sequence:
-      - condition: template
-        value_template: "{{ states('light.uterum_led') != 'unavailable' }}"
-      - service: light.turn_off
-        data:
-          entity_id: light.uterum_led
-          transition: 1
-      - condition: template
-        value_template: "{{ states('light.uterum_fotogenlampa') != 'unavailable' }}"
-      - service: light.turn_off
-        data:
-          entity_id: light.uterum_fotogenlampa
-          transition: 1
+      - parallel:
+          - action: script.reliable_power_command
+            data:
+              command: light.turn_off
+              targets: [light.uterum_led, light.uterum_fotogenlampa]
+              data: {transition: 1}
 
   uterum_window_light_on:
     alias: Uterum fönsterbelysning on

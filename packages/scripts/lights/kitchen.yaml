@@ -22,8 +22,11 @@ script:
             - 50%
             - 100%
 
+          # FP2 rapporterar ofta zon 2/3 före zon 1 (hela köket). Räkna därför
+          # närvaro i valfri zon, annars släcks ljuset direkt under väntetiden
+          # och tänds igen ~100 ms senare (släckt/100%-osynk 2026-12-23).
           desired_option: >-
-            {% if not presence_all %}
+            {% if not (presence_all or presence_zone_2 or presence_zone_3) %}
               Släckt
             {% elif home_status == 'Sover' %}
               25%
@@ -72,7 +75,8 @@ script:
 #
 # SÄKERHET:
 # - Mode: restart - stoppar tidigare körning vid ny trigger
-# - Tillgänglighetskontroll av alla lampor
+# - Anrop via script.reliable_power_command: omförsök om DIRIGERA tappar
+#   anslutningen, otillgängliga lampor hoppas över utan att stoppa övriga
 # - Mjuka övergångar (2s) för ögonkomfort
 # - Intelligent kontroll - ändrar endast om ljus är tillgängligt
 #
@@ -88,27 +92,17 @@ script:
     alias: Köksbelysning 100%
     mode: restart
     sequence:
-      - condition: template
-        value_template: "{{ states('light.kok_underskap_bank') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.kok_underskap_bank
-          brightness_pct: 90
-          transition: 2
-      - condition: template
-        value_template: "{{ states('light.kok_underskap_diskbank') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.kok_underskap_diskbank
-          brightness_pct: 90
-          transition: 2
-      - condition: template
-        value_template: "{{ states('light.kok_vitrinskap') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.kok_vitrinskap
-          brightness_pct: 100
-          transition: 2
+      - parallel:
+          - action: script.reliable_power_command
+            data:
+              command: light.turn_on
+              targets: [light.kok_underskap_bank, light.kok_underskap_diskbank]
+              data: {brightness_pct: 90, transition: 2}
+          - action: script.reliable_power_command
+            data:
+              command: light.turn_on
+              targets: light.kok_vitrinskap
+              data: {brightness_pct: 100, transition: 2}
 
   #########################
   ### Köksbelysning 50% ###
@@ -117,27 +111,17 @@ script:
     alias: Köksbelysning 50%
     mode: restart
     sequence:
-      - condition: template
-        value_template: "{{ states('light.kok_underskap_bank') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.kok_underskap_bank
-          brightness_pct: 50
-          transition: 2
-      - condition: template
-        value_template: "{{ states('light.kok_underskap_diskbank') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.kok_underskap_diskbank
-          brightness_pct: 50
-          transition: 2
-      - condition: template
-        value_template: "{{ states('light.kok_vitrinskap') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.kok_vitrinskap
-          brightness_pct: 80
-          transition: 2
+      - parallel:
+          - action: script.reliable_power_command
+            data:
+              command: light.turn_on
+              targets: [light.kok_underskap_bank, light.kok_underskap_diskbank]
+              data: {brightness_pct: 50, transition: 2}
+          - action: script.reliable_power_command
+            data:
+              command: light.turn_on
+              targets: light.kok_vitrinskap
+              data: {brightness_pct: 80, transition: 2}
 
   #########################
   ### Köksbelysning 25% ###
@@ -146,27 +130,17 @@ script:
     alias: Köksbelysning 25%
     mode: restart
     sequence:
-      - condition: template
-        value_template: "{{ states('light.kok_underskap_bank') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.kok_underskap_bank
-          brightness_pct: 10
-          transition: 2
-      - condition: template
-        value_template: "{{ states('light.kok_underskap_diskbank') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.kok_underskap_diskbank
-          brightness_pct: 10
-          transition: 2
-      - condition: template
-        value_template: "{{ states('light.kok_vitrinskap') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.kok_vitrinskap
-          brightness_pct: 25
-          transition: 2
+      - parallel:
+          - action: script.reliable_power_command
+            data:
+              command: light.turn_on
+              targets: [light.kok_underskap_bank, light.kok_underskap_diskbank]
+              data: {brightness_pct: 10, transition: 2}
+          - action: script.reliable_power_command
+            data:
+              command: light.turn_on
+              targets: light.kok_vitrinskap
+              data: {brightness_pct: 25, transition: 2}
 
   #########################
   ### Köksbelysning off ###
@@ -175,21 +149,9 @@ script:
     alias: Köksbelysning off
     mode: restart
     sequence:
-      - condition: template
-        value_template: "{{ states('light.kok_underskap_bank') != 'unavailable' }}"
-      - service: light.turn_off
-        data:
-          entity_id: light.kok_underskap_bank
-          transition: 2
-      - condition: template
-        value_template: "{{ states('light.kok_underskap_diskbank') != 'unavailable' }}"
-      - service: light.turn_off
-        data:
-          entity_id: light.kok_underskap_diskbank
-          transition: 2
-      - condition: template
-        value_template: "{{ states('light.kok_vitrinskap') != 'unavailable' }}"
-      - service: light.turn_off
-        data:
-          entity_id: light.kok_vitrinskap
-          transition: 2
+      - parallel:
+          - action: script.reliable_power_command
+            data:
+              command: light.turn_off
+              targets: [light.kok_underskap_bank, light.kok_underskap_diskbank, light.kok_vitrinskap]
+              data: {transition: 2}

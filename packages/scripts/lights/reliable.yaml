@@ -1,0 +1,135 @@
+####################################################
+#                                                  #
+#      TILLFÖRLITLIGA LJUSKOMMANDON (OMFÖRSÖK)     #
+#                                                  #
+####################################################
+#
+# BAKGRUND:
+# De flesta lampor går via DIRIGERA (homekit_controller). När bryggan
+# tillfälligt tappar anslutningen kastar light.turn_on/turn_off
+# "AccessoryDisconnectedError: Tried to send while not connected".
+# Det är ett oväntat fel (inte HomeAssistantError), så continue_on_error
+# fångar det inte: hela scriptet avbryts och resterande lampor lämnas
+# orörda. Så misslyckades Godnatt 2026-12-23 23:39.
+#
+# LÖSNING:
+# - reliable_power_worker gör själva anropet. Den startas med
+#   script.turn_on (fristående körning), så ett fel stoppar bara den.
+# - reliable_power_command startar arbetaren, väntar tills målens
+#   faktiska läge stämmer och försöker igen vid behov. Den kastar aldrig
+#   själv, så anropare kan köra flera i ett parallel-block.
+#
+# ANVÄNDNING:
+#   - action: script.reliable_power_command
+#     data:
+#       command: light.turn_off          # light.turn_on/off, switch.turn_on/off
+#       targets: [light.a, light.b]      # entitet eller lista, grupper expanderas
+#       data: {transition: 2}            # valfritt
+#
+# Kontrollen gäller av/på. Otillgängliga mål hoppas över (de kan inte
+# styras ändå) och räknas inte som fel.
+####################################################
+
+script:
+
+  reliable_power_worker:
+    alias: Ljuskommando (arbetare)
+    description: >-
+      Kör ett enskilt av/på-anrop. Startas fristående via script.turn_on
+      från reliable_power_command så att ett oväntat integrationsfel bara
+      stoppar denna körning.
+    mode: parallel
+    max: 100
+    max_exceeded: silent
+    fields:
+      command:
+        description: Action, t.ex. light.turn_off
+      targets:
+        description: Entitet eller lista med entiteter
+      payload:
+        description: Data till anropet
+    sequence:
+      - action: "{{ command }}"
+        target:
+          entity_id: "{{ targets }}"
+        data: "{{ payload | default({}, true) }}"
+        continue_on_error: true
+
+  reliable_power_command:
+    alias: Ljuskommando med omförsök
+    description: >-
+      Tänder/släcker mål och kontrollerar att de faktiskt hamnar i rätt
+      läge. Försöker igen (standard 4 gånger, 8 s väntan) om t.ex. DIRIGERA
+      tillfälligt är frånkopplad. Skapar en notis om det ändå misslyckas.
+    mode: parallel
+    max: 100
+    fields:
+      command:
+        description: light.turn_on, light.turn_off, switch.turn_on eller switch.turn_off
+        example: light.turn_off
+      targets:
+        description: Entitet eller lista med entiteter (ljusgrupper expanderas vid kontrollen)
+        example: light.scenario_inne_dag
+      data:
+        description: Valfri data till anropet, t.ex. brightness_pct och transition
+      attempts:
+        description: Max antal försök (standard 4)
+    sequence:
+      - variables:
+          cmd: "{{ command | default('light.turn_off') }}"
+          want: "{{ 'off' if cmd.endswith('turn_off') else 'on' }}"
+          target_list: "{{ [targets] if targets is string else targets | list }}"
+          members: "{{ expand(target_list) | map(attribute='entity_id') | list }}"
+          call_data: "{{ data | default({}, true) }}"
+          max_attempts: "{{ attempts | default(4) | int(4) }}"
+
+      - repeat:
+          sequence:
+            - action: script.turn_on
+              target:
+                entity_id: script.reliable_power_worker
+              data:
+                variables:
+                  command: "{{ cmd }}"
+                  targets: "{{ target_list }}"
+                  payload: "{{ call_data }}"
+            - wait_template: >-
+                {{ expand(members)
+                   | selectattr('state', 'in', ['on', 'off'])
+                   | rejectattr('state', 'eq', want)
+                   | list | count == 0 }}
+              timeout: "00:00:08"
+          until:
+            - condition: template
+              value_template: >-
+                {{ repeat.index >= max_attempts
+                   or expand(members)
+                      | selectattr('state', 'in', ['on', 'off'])
+                      | rejectattr('state', 'eq', want)
+                      | list | count == 0 }}
+
+      - variables:
+          failed: >-
+            {{ expand(members)
+               | selectattr('state', 'in', ['on', 'off'])
+               | rejectattr('state', 'eq', want)
+               | map(attribute='entity_id') | list }}
+      - if:
+          - condition: template
+            value_template: "{{ failed | count > 0 }}"
+        then:
+          - action: system_log.write
+            data:
+              level: warning
+              logger: custom.reliable_power_command
+              message: >-
+                {{ cmd }} misslyckades efter {{ max_attempts }} försök:
+                {{ failed | join(', ') }}
+          - action: persistent_notification.create
+            data:
+              notification_id: "reliable_power_{{ want }}_{{ (failed | first) | replace('.', '_') }}"
+              title: Ljus svarade inte
+              message: >-
+                {{ 'Släckning' if want == 'off' else 'Tändning' }} misslyckades efter
+                {{ max_attempts }} försök: {{ failed | join(', ') }}.
+                Kontrollera DIRIGERA/anslutningen.

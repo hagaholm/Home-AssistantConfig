@@ -82,24 +82,16 @@ script:
     alias: Trädgårdsbelysning on
     mode: restart
     sequence:
-      - condition: template
-        value_template: "{{ states('switch.tradgard') != 'unavailable' }}"
-      - service: switch.turn_on
-        entity_id: switch.tradgard
-      - condition: template
-        value_template: "{{ states('switch.tradack_belysning') != 'unavailable' }}"
-      - service: switch.turn_on
-        entity_id: switch.tradack_belysning
-      - condition: template
-        value_template: "{{ states('switch.friggebod_fonster') != 'unavailable' }}"
-      - service: switch.turn_on
-        entity_id: switch.friggebod_fonster
-      - condition: template
-        value_template: "{{ states('light.friggebod_ute_2') != 'unavailable' }}"
-      - service: light.turn_on
-        data:
-          entity_id: light.friggebod_ute_2
-          transition: 2
+      - parallel:
+          - action: script.reliable_power_command
+            data:
+              command: switch.turn_on
+              targets: [switch.tradgard, switch.tradack_belysning, switch.friggebod_fonster]
+          - action: script.reliable_power_command
+            data:
+              command: light.turn_on
+              targets: light.friggebod_ute_2
+              data: {transition: 2}
  
   ###############################
   ### Trädgårdsbelysning off ###
@@ -108,21 +100,13 @@ script:
     alias: Trädgårdsbelysning off
     mode: restart
     sequence:
-      - condition: template
-        value_template: "{{ states('switch.tradgard') != 'unavailable' }}"
-      - service: switch.turn_off
-        entity_id: switch.tradgard
-      - condition: template
-        value_template: "{{ states('switch.tradack_belysning') != 'unavailable' }}"
-      - service: switch.turn_off
-        entity_id: switch.tradack_belysning
-      - condition: template
-        value_template: "{{ states('switch.friggebod_fonster') != 'unavailable' }}"
-      - service: switch.turn_off
-        entity_id: switch.friggebod_fonster
-      - condition: template
-        value_template: "{{ states('light.friggebod_ute_2') != 'unavailable' }}"
-      - service: light.turn_off
-        data:
-          entity_id: light.friggebod_ute_2
-          transition: 2
+      - parallel:
+          - action: script.reliable_power_command
+            data:
+              command: switch.turn_off
+              targets: [switch.tradgard, switch.tradack_belysning, switch.friggebod_fonster]
+          - action: script.reliable_power_command
+            data:
+              command: light.turn_off
+              targets: light.friggebod_ute_2
+              data: {transition: 2}

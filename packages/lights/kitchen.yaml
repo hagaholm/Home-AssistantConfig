@@ -247,7 +247,9 @@ automation:
 
   - alias: Köksbelysning
     id: '1735304100019'
-    mode: single
+    # restart: snabba ändringar (t.ex. Släckt -> 100% inom 100 ms) får inte
+    # tappas; senaste värdet på input_select ska alltid vinna.
+    mode: restart
     trigger:
       - platform: state
         entity_id: input_select.light_kitchen

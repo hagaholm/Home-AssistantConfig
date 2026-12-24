@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| Version | 0.1 (utkast) |
-| Datum | 2026-11-30 |
+| Version | 0.2 (utkast) |
+| Datum | 2026-12-24 |
 | Grundas på | [FRS.md](FRS.md) |
-| Konfiguration | branch `b11`, commit `412039d1` |
+| Konfiguration | branch `b12`, efter commit `b6439945` (ändringarna 2026-12-24) |
 
 ## 1. Filer
 
@@ -51,7 +51,7 @@ Automation "Hem borta status styrning", `queued`, max 5.
 
 Efter valet körs **alltid**, för alla utlösare: vänta 15 s, stäng av `switch.vardagsrum_stereobank`, `_tv` och `_subbas` (AVV-N-01).
 
-### SRS-N-HS-02 Godnatt (FRS-N-HS-04, FRS-N-HS-05)
+### SRS-N-HS-02 Godnatt (FRS-N-HS-04, FRS-N-HS-05, FRS-N-HS-09)
 
 | Skript | Fördröjning | Extra |
 |---|---|---|
@@ -60,7 +60,9 @@ Efter valet körs **alltid**, för alla utlösare: vänta 15 s, stäng av `switc
 | `goodnight_all_tv_10_min` | – | Harmony av efter 10 min |
 | `button_goodnight` | – | Kör `goodnight_all` |
 
-Alla: hemstatus Sover; `uterum_goodnight_off`; `light_inside`, `light_kitchen`, `light_garden`, `light_outside` = Släckt; `facade_lights` = Natt; därefter scenskripten för släckning och fasad natt direkt.
+Alla: hemstatus Sover; `uterum_goodnight_off`; `light_inside`, `light_kitchen`, `light_garden`, `light_outside` = Släckt; `facade_lights` = Natt; därefter, parallellt, scenskripten för släckning (`inside_lights_off`, `kitchen_light_off`, `tradgards_belysning_off`, `outside_light_off`) och `fasadbelysning_night` som failsafe. Släckskripten går via `script.reliable_power_command` och gör omförsök om DIRIGERA tillfälligt är frånkopplad (belysning SRS-L-GE-06).
+
+Sist startas `script.goodnight_verify` fristående (läge `restart`, blockerar inte godnatt). Efter 15 s släcker den, med omförsök, det som fortfarande är tänt i de zoner vars select står på Släckt: inne (`light.scenario_inne_dag`, `light.scenario_inne_dag_jul`), köket, trädgården och spabadet. En zon som resolvern redan har tänt igen med rätta, t.ex. köket på 25 % när någon går in där, lämnas orörd. Bakgrund: belysning AVV-L-13.
 
 "Godnatt" (`6728860851847`): när `switch.ha_godnatt` slås på (röstassistent) körs `goodnight_all`, och efter 5 s slås switchen av.
 

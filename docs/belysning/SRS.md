@@ -276,7 +276,7 @@ Tänd = `switch.tradgard`, `switch.tradack_belysning`, `switch.friggebod_fonster
 
 Läge: Tänd om rumsbelysningen ska vara på, annars Fönsterbelysning om fönstret ska vara på, annars Släckt. Resolvern körs vid start, ändrad hemstatus, Borta i 1 min, ändrad spårning, temperatur över 18 eller under 17, luxpassager, ändrade gränser och 08:00 och 22:00.
 
-"Uterumsbelysning synka läge med lamporna" uppdaterar läget när någon lampa har varit på eller av i 3 s. Om lamporna visar Tänd körs båda tändskripten så att alla tre lampor är på.
+"Uterumsbelysning synka läge med lamporna" uppdaterar läget när någon lampa har varit på eller av i 3 s, men tidigast 30 s efter senaste lägesbytet. LED och fotogenlampa går via Tellstick, som sänder ett kommando i taget, så lägena släpar efter; utan väntan tolkas eftersläpningen som en manuell ändring och lamporna börjar blinka. Om lamporna visar Tänd och någon av de tre är släckt körs båda tändskripten så att alla tre lampor är på.
 
 ### SRS-L-SP-01 Spabad (FRS-L-SP-01–02)
 

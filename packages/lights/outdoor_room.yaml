@@ -232,6 +232,10 @@ automation:
               - service: script.uterum_window_light_off
         default: []
 
+  # LED och fotogenlampa går via Tellstick, som sänder ett kommando i taget.
+  # Deras lägen kan därför släpa många sekunder efter ett lägesbyte. Synken
+  # väntar tills läget varit oförändrat i 30 s, annars tolkas eftersläpningen
+  # som en manuell ändring och lamporna börjar blinka (hände 2026-12-25).
   - alias: Uterumsbelysning synka läge med lamporna
     id: 'uterum_light_mode_sync'
     mode: restart
@@ -251,6 +255,9 @@ automation:
         to: 'off'
         for: '00:00:03'
     action:
+      - delay:
+          seconds: >-
+            {{ [0, 30 - (now() - states.input_select.light_uterum.last_changed).total_seconds()] | max | round(0, 'ceil') | int }}
       - variables:
           room_lights_on: >-
             {{ is_state('light.uterum_led', 'on') or is_state('light.uterum_fotogenlampa', 'on') }}
@@ -276,6 +283,18 @@ automation:
           - conditions:
               - condition: template
                 value_template: "{{ (actual_option | trim) == 'Tänd' }}"
+              # Skicka bara om någon lampa är släckt, annars fylls Tellstick-kön i onödan.
+              - condition: or
+                conditions:
+                  - condition: state
+                    entity_id: light.uterum_led
+                    state: 'off'
+                  - condition: state
+                    entity_id: light.uterum_fotogenlampa
+                    state: 'off'
+                  - condition: state
+                    entity_id: light.uterum_fonster
+                    state: 'off'
             sequence:
               - service: script.outdoor_room_light_on
               - service: script.uterum_window_light_on
